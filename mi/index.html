@@ -55,7 +55,11 @@
       <p class="center muted" id="faltan"></p>
     </div>
 
-    <a class="btn hide" href="/pedido/" id="btnPedido">🛒 Hacer mi pedido</a>
+    <div class="card hide" id="cardPedido">
+      <h2 id="pedTitulo">🛒 Pedidos en línea</h2>
+      <p class="muted" id="pedTexto" style="margin:-4px 0 0">Elige tus productos, te damos un QR y solo pagas en caja.</p>
+      <a class="btn" href="/pedido/" id="btnPedido">Hacer mi pedido</a>
+    </div>
 
     <div class="card" id="premios">
       <h2>Mis premios</h2>
@@ -125,11 +129,11 @@
               : `<b>Bono de bienvenida</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)}</span><span></span>`;
       return `<div class="mov">${t}</div>`;
     }).join("") : `<p class="muted">Aún no tienes movimientos.</p>`;
-    if (c.pedido) { $("btnPedido").textContent = "📱 Ver mi pedido listo (" + c.pedido.codigo + ")"; $("btnPedido").classList.remove("hide"); }
-    else GG.rpc("evento_activo", {}).then(e => { if (e) { $("btnPedido").textContent = "🛒 Hacer mi pedido en " + e.nombre; $("btnPedido").classList.remove("hide"); } }).catch(() => {});
+    if (c.pedido) { $("pedTitulo").textContent = "📱 Tu pedido está listo"; $("pedTexto").textContent = "Muestra el código " + c.pedido.codigo + " en caja."; $("btnPedido").textContent = "Ver mi pedido"; $("cardPedido").classList.remove("hide"); }
+    else GG.rpc("evento_activo", {}).then(e => { if (e) { $("pedTitulo").textContent = "🛒 Pedidos en " + e.nombre; $("cardPedido").classList.remove("hide"); } }).catch(() => {});
     const ps = c.premios || [];
     $("premios").classList.toggle("hide", !ps.length);
-    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b><div class="muted">${p.puntos} puntos${p.alcanza ? "" : " · te faltan " + p.faltan}</div></div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>Canjear premio</button></div>`).join("");
+    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.puntos} puntos${p.alcanza ? "" : " · te faltan " + p.faltan}</div>${p.hasta || (p.sucursales || []).length ? `<div class="muted" style="font-size:12px">${p.hasta ? "Válido hasta el " + fecha(p.hasta + "T12:00") : ""}${p.hasta && (p.sucursales || []).length ? " · " : ""}${(p.sucursales || []).length ? "Solo en " + GG.esc(p.sucursales.join(", ")) : ""}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>Canjear premio</button></div>`).join("");
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
   }
