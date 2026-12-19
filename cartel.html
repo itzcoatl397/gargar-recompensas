@@ -21,22 +21,40 @@ p{font-size:24px;margin:0 0 .3in;opacity:.95}
 </style>
 </head>
 <body>
-<div class="no-print">Imprime en tamaño carta (activa "gráficos de fondo"). Origen del registro: <input id="o" value="Stand evento"> <button onclick="pintar()">Actualizar</button> <button onclick="print()">Imprimir</button></div>
+<div class="no-print">Imprime en tamaño carta (activa "gráficos de fondo").
+  El QR lleva a: <select id="m" onchange="pintar()"><option value="wa">WhatsApp de Gar-Gar (recomendado)</option><option value="web">Registro directo en la página</option></select>
+  · Origen del registro: <input id="o" value="Stand evento" size="14"> <button onclick="pintar()">Actualizar</button> <button onclick="print()">Imprimir</button>
+  <div id="prev" style="margin-top:8px;font-size:13px;color:#444;max-width:760px;margin-left:auto;margin-right:auto;word-break:break-all"></div></div>
 <div class="hoja">
   <div class="logo">Gar<span>-</span>Gar</div>
-  <h1>Escanea y gana puntos de regalo 🎁</h1>
-  <p>Regístrate en Recompensas y cada compra te acerca a un frappé gratis.</p>
+  <h1 id="tit">Escanea y gana puntos de regalo 🎁</h1>
+  <p id="sub">Regístrate en Recompensas y cada compra te acerca a un frappé gratis.</p>
   <div class="qr" id="qr"></div>
   <div class="url" id="url"></div>
   <div class="pasos">1. Escanea · 2. Nombre, WhatsApp y correo · 3. ¡Listo!</div>
 </div>
+<script src="/config.js"></script>
 <script src="/js/qrcode.js"></script>
 <script>
+const $ = id => document.getElementById(id);
+const q0 = new URLSearchParams(location.search);
+if (q0.get("o")) $("o").value = q0.get("o");
+if (q0.get("m") === "web") $("m").value = "web";
+// El código va al final del mensaje: BAi lo usa como origen del registro (ej. "Código: Tuzocon").
+function mensaje(origen){
+  return "Hola Gar-Gar 👋 Quiero registrarme para obtener mis puntos de recompensa con mi compra y hacer mi pedido. Código: " + origen;
+}
 function pintar(){
-  const u = location.origin + "/registro/?o=" + encodeURIComponent(document.getElementById("o").value);
+  const origen = $("o").value.trim() || "Stand evento", wa = $("m").value === "wa";
+  const reg = location.origin + "/registro/?o=" + encodeURIComponent(origen);
+  const u = wa ? "https://wa.me/" + GG_CONFIG.WHATSAPP + "?text=" + encodeURIComponent(mensaje(origen)) : reg;
+  $("tit").textContent = wa ? "Escanea, escríbenos y gana puntos 🎁" : "Escanea y gana puntos de regalo 🎁";
+  $("sub").textContent = wa ? "Mándanos el mensaje por WhatsApp, regístrate con el link que te respondemos y haz tu pedido." : "Regístrate en Recompensas y cada compra te acerca a un frappé gratis.";
+  $("prev").textContent = wa ? "Mensaje que enviará el cliente: «" + mensaje(origen) + "» → al WhatsApp " + GG_CONFIG.WHATSAPP : "Link: " + reg;
   const q = qrcode(0,"M"); q.addData(u); q.make();
   document.getElementById("qr").innerHTML = q.createSvgTag({cellSize:8, margin:1, scalable:true});
-  document.getElementById("url").textContent = location.host.replace(/^www\./,"") + "/registro";
+  $("url").textContent = wa ? "WhatsApp " + GG_CONFIG.WHATSAPP.slice(2).replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3") : location.host.replace(/^www\./,"") + "/registro";
+  document.querySelector(".pasos").textContent = wa ? "1. Escanea · 2. Envía el mensaje · 3. Regístrate con el link y pide" : "1. Escanea · 2. Nombre, WhatsApp y correo · 3. ¡Listo!";
 }
 pintar();
 </script>
