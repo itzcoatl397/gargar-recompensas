@@ -12,6 +12,10 @@
 <style>
 .mov{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--borde);font-size:14px}
 .mov:last-child{border-bottom:0}
+.mov .vt{justify-self:end;background:none;border:0;color:var(--rosa);font-weight:700;font-size:13px;padding:2px 0;cursor:pointer;text-decoration:underline}
+.tkfondo{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.tkfondo .card{max-width:380px;width:100%;max-height:92vh;overflow:auto;margin:0}
+.tkpapel{font-family:"Courier New",monospace;font-size:13px;line-height:1.35;white-space:pre;background:#fff;border:1px dashed var(--borde);border-radius:10px;padding:14px 12px;overflow-x:auto;color:#222}
 .mov b{font-size:15px}
 .mov .p{font-weight:800;font-size:16px;color:var(--ok);text-align:right}
 .mov .p.neg{color:var(--rosa)}
@@ -134,6 +138,70 @@
     return `<details ${abierto ? "open" : ""}><summary>${tit}</summary>${ls.map(l => `<div class="lugar"><b>${GG.esc(l.nombre)}</b><span class="muted">${GG.esc(l.dir || "")}</span><a href="${GG.esc(l.mapa)}" target="_blank" rel="noopener">Cómo llegar</a></div>`).join("")}</details>`;
   }
 
+  let hist = [];
+  // Ticket de una compra, con el mismo formato que imprime el POS (32 columnas)
+  function ticketTexto(m){
+    const d = m.detalle || {}, W = 32, L = [];
+    const din = n => "$" + Number(n || 0).toFixed(2);
+    const fila = (a, b) => { a = String(a); b = String(b); if (a.length + b.length + 1 > W) a = a.slice(0, W - b.length - 1); return a + " ".repeat(W - a.length - b.length) + b; };
+    const corta = t => { const out = []; let r = String(t); while (r.length > W) { let k = r.lastIndexOf(" ", W); if (k < W / 2) k = W; out.push(r.slice(0, k)); r = r.slice(k).trim(); } if (r) out.push(r); return out; };
+    const raya = "-".repeat(W);
+    L.push("GAR-GAR FRAPPÉ & DONUTS", ...corta(m.sucursal || ""), ...(d.dir ? corta(d.dir) : []), raya);
+    L.push("Ticket " + (m.folio || ""), ...(d.f ? ["Folio caja " + d.f] : []));
+    L.push(new Date(m.fecha).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }), ...(d.by ? ["Atendió: " + d.by] : []), raya);
+    (m.items || []).forEach(i => { corta(`${i.q} ${i.n}`).forEach(x => L.push(x)); L.push(fila(`  ${i.q} x ${din(i.p)}`, din(i.p * i.q))); });
+    L.push(raya);
+    const sub = d.sub != null ? d.sub : (m.items || []).reduce((a, i) => a + i.p * i.q, 0);
+    if ((d.promos || []).length || d.desc) { L.push(fila("Subtotal", din(sub))); (d.promos || []).forEach(x => L.push(fila(String(x.n).slice(0, 20), "-" + din(x.m)))); }
+    L.push(fila("TOTAL", din(m.total)));
+    if (m.detalle) {
+      L.push(raya, "Forma de pago");
+      if (d.ef) L.push(fila("Efectivo", din(d.ef)));
+      if (d.tj) L.push(fila("Tarjeta", din(d.tj)));
+      if (d.rp) L.push(fila("Rappi", din(d.rp)));
+      if (d.dd) L.push(fila("DiDi", din(d.dd)));
+      if (!d.ef && !d.tj && !d.rp && !d.dd) L.push(m.total > 0 ? "No registrada" : "Sin costo");
+      if (d.ef && d.rec > d.ef) L.push(fila("Recibido", din(d.rec)), fila("Cambio", din(d.rec - d.ef)));
+      if (d.ord) L.push("Pedido app: " + d.ord);
+      if (d.ev) L.push("Evento: " + d.ev);
+    }
+    L.push(raya, fila("Puntos ganados", "+" + (m.puntos || 0)), "", "¡Gracias por tu compra!");
+    return L.join("\n");
+  }
+  function verTicket(m){
+    const txt = ticketTexto(m);
+    const f = document.createElement("div"); f.className = "tkfondo";
+    f.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Ticket ${GG.esc(m.folio)}"><h2 style="margin-top:0">Ticket ${GG.esc(m.folio)}</h2>
+      <div class="tkpapel">${GG.esc(txt)}</div>
+      ${m.detalle ? "" : `<p class="muted" style="font-size:12px">Compra registrada antes del detalle de pago: solo se muestran productos y total.</p>`}
+      <button class="btn" type="button" id="tkDes" style="margin-top:12px">Descargar ticket</button>
+      <button class="btn sec" type="button" id="tkX" style="margin-top:8px">Cerrar</button></div>`;
+    document.body.append(f);
+    const cerrar = () => { f.remove(); document.removeEventListener("keydown", esc); };
+    const esc = e => { if (e.key === "Escape") cerrar(); };
+    document.addEventListener("keydown", esc);
+    f.addEventListener("click", e => { if (e.target === f) cerrar(); });
+    f.querySelector("#tkX").onclick = cerrar;
+    f.querySelector("#tkDes").onclick = () => descargarTicket(txt, m.folio);
+    f.querySelector("#tkX").focus();
+  }
+  // Descarga el ticket como imagen PNG (se guarda en la galería o en Descargas)
+  function descargarTicket(txt, folio){
+    const lineas = txt.split("\n"), fs = 26, lh = 34, pad = 36;
+    const cv = document.createElement("canvas"), x = cv.getContext("2d");
+    x.font = `${fs}px "Courier New", monospace`;
+    const w = Math.ceil(Math.max(...lineas.map(l => x.measureText(l).width))) + pad * 2;
+    cv.width = w; cv.height = lineas.length * lh + pad * 2;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+    x.fillStyle = "#111"; x.font = `${fs}px "Courier New", monospace`; x.textBaseline = "top";
+    lineas.forEach((l, i) => x.fillText(l, pad, pad + i * lh));
+    cv.toBlob(b => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+      a.download = "Ticket Gar-Gar " + (folio || "") + ".png"; document.body.append(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }, "image/png");
+  }
+
   function pintar(c){
     $("hola").textContent = "¡Hola, " + c.nombre.split(" ")[0] + "!";
     $("pts").textContent = c.puntos;
@@ -142,8 +210,9 @@
       ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Canjéalo abajo en <b>Mis premios</b>.`
       : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`;
     const h = c.historial || [];
-    $("hist").innerHTML = h.length ? h.map(m => {
-      const t = m.tipo === "compra" ? `<b>Compra ${GG.esc(m.folio)}</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)} · ${GG.esc(m.sucursal || "")} · ${GG.money(m.total)}</span><span></span>`
+    hist = h;
+    $("hist").innerHTML = h.length ? h.map((m, i) => {
+      const t = m.tipo === "compra" ? `<b>Compra ${GG.esc(m.folio)}</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)} · ${GG.esc(m.sucursal || "")} · ${GG.money(m.total)}</span><button class="vt" type="button" data-tk="${i}">Ver ticket</button>`
               : m.tipo === "canje" ? `<b>Canje: ${GG.esc(m.premio)}</b><span class="p neg">${m.puntos}</span><span class="muted">${fecha(m.fecha)}${m.sucursal ? " · " + GG.esc(m.sucursal) : ""}</span><span></span>`
               : `<b>Bono de bienvenida</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)}</span><span></span>`;
       return `<div class="mov">${t}</div>`;
@@ -153,6 +222,7 @@
     const ps = c.premios || []; premios = ps;
     $("premios").classList.toggle("hide", !ps.length);
     $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza ? "" : " · te faltan " + p.faltan)}</div>${p.hasta ? `<div class="muted" style="font-size:12px">Válido hasta el ${fecha(p.hasta + "T12:00")}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.regalo ? "Canjear regalo" : "Canjear premio"}</button>${lugaresHtml(p)}</div>`).join("");
+    $("hist").onclick = e => { const b = e.target.closest("[data-tk]"); if (b) verTicket(hist[+b.dataset.tk]); };
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
   }
