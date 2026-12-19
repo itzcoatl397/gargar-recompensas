@@ -133,7 +133,7 @@
     else GG.rpc("evento_activo", {}).then(e => { if (e) { $("pedTitulo").textContent = "🛒 Pedidos en " + e.nombre; $("cardPedido").classList.remove("hide"); } }).catch(() => {});
     const ps = c.premios || [];
     $("premios").classList.toggle("hide", !ps.length);
-    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.puntos} puntos${p.alcanza ? "" : " · te faltan " + p.faltan}</div>${p.hasta || (p.sucursales || []).length ? `<div class="muted" style="font-size:12px">${p.hasta ? "Válido hasta el " + fecha(p.hasta + "T12:00") : ""}${p.hasta && (p.sucursales || []).length ? " · " : ""}${(p.sucursales || []).length ? "Solo en " + GG.esc(p.sucursales.join(", ")) : ""}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>Canjear premio</button></div>`).join("");
+    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza ? "" : " · te faltan " + p.faltan)}</div>${p.hasta || (p.sucursales || []).length ? `<div class="muted" style="font-size:12px">${p.hasta ? "Válido hasta el " + fecha(p.hasta + "T12:00") : ""}${p.hasta && (p.sucursales || []).length ? " · " : ""}${(p.sucursales || []).length ? "Solo en " + GG.esc(p.sucursales.join(", ")) : ""}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.regalo ? "Canjear regalo" : "Canjear premio"}</button></div>`).join("");
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
   }
@@ -181,7 +181,7 @@
       const fin = new Date(r.expira).getTime();
       const tic = () => {
         const s = Math.max(0, Math.round((fin - Date.now()) / 1000));
-        $("qrVence").textContent = s ? `Vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min. Se usa una sola vez; tus ${r.puntos} puntos se descuentan cuando la caja lo confirme.` : "Este código venció. Genera uno nuevo.";
+        $("qrVence").textContent = s ? `Vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min. Se usa una sola vez${r.puntos ? `; tus ${r.puntos} puntos se descuentan cuando la caja lo confirme` : ""}.` : "Este código venció. Genera uno nuevo.";
         if (!s) { clearInterval(qrTimer); $("qr").style.opacity = .2; }
       };
       $("qr").style.opacity = 1; clearInterval(qrTimer); tic(); qrTimer = setInterval(tic, 1000);
