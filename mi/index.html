@@ -23,6 +23,14 @@
 .qrbox #qr{width:240px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
 .qrbox #qr svg{display:block;width:100%;height:auto}
 .qrbox .cod{font-size:26px;font-weight:800;letter-spacing:4px}
+.prem details{grid-column:1/-1;margin-top:2px}
+.prem summary{cursor:pointer;color:var(--rosa);font-weight:600;font-size:14px;list-style:none}
+.prem summary::-webkit-details-marker{display:none}
+.prem summary::after{content:" ▾"}
+.prem details[open] summary::after{content:" ▴"}
+.lugar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px dashed var(--borde);font-size:14px}
+.lugar b{font-size:14px}
+.lugar a{grid-row:1/3;grid-column:2;background:#fff;border:2px solid var(--rosa);color:var(--rosa);border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
 .ok{background:#e6f6ec;color:var(--ok);padding:10px 12px;border-radius:12px;font-size:14px;margin-top:12px}
 </style>
 </head>
@@ -71,6 +79,7 @@
         <div id="qr"></div>
         <div class="cod" id="qrCod"></div>
         <p class="muted" id="qrVence"></p>
+        <div class="prem" id="qrLugares" style="border:0;padding:0;text-align:left"></div>
         <button class="btn sec" id="qrListo" type="button">Ya me lo entregaron</button>
       </div>
     </div>
@@ -115,6 +124,16 @@
     if (msg) { $("errEntrar").textContent = msg; $("errEntrar").style.display = "block"; }
   }
 
+  let premios = [];
+  const mapsIcon = "📍";
+  function lugaresHtml(p, abierto){
+    const ls = p.lugares || [];
+    if (!ls.length) return "";
+    const todas = !(p.sucursales || []).length;
+    const tit = todas ? `${mapsIcon} Válido en todas las sucursales (${ls.length}) · Cómo llegar` : `${mapsIcon} Válido en ${ls.length === 1 ? GG.esc(ls[0].nombre) : ls.length + " sucursales"} · Cómo llegar`;
+    return `<details ${abierto ? "open" : ""}><summary>${tit}</summary>${ls.map(l => `<div class="lugar"><b>${GG.esc(l.nombre)}</b><span class="muted">${GG.esc(l.dir || "")}</span><a href="${GG.esc(l.mapa)}" target="_blank" rel="noopener">Cómo llegar</a></div>`).join("")}</details>`;
+  }
+
   function pintar(c){
     $("hola").textContent = "¡Hola, " + c.nombre.split(" ")[0] + "!";
     $("pts").textContent = c.puntos;
@@ -131,9 +150,9 @@
     }).join("") : `<p class="muted">Aún no tienes movimientos.</p>`;
     if (c.pedido) { $("pedTitulo").textContent = "📱 Tu pedido está listo"; $("pedTexto").textContent = "Muestra el código " + c.pedido.codigo + " en caja."; $("btnPedido").textContent = "Ver mi pedido"; $("cardPedido").classList.remove("hide"); }
     else GG.rpc("evento_activo", {}).then(e => { if (e) { $("pedTitulo").textContent = "🛒 Pedidos en " + e.nombre; $("cardPedido").classList.remove("hide"); } }).catch(() => {});
-    const ps = c.premios || [];
+    const ps = c.premios || []; premios = ps;
     $("premios").classList.toggle("hide", !ps.length);
-    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza ? "" : " · te faltan " + p.faltan)}</div>${p.hasta || (p.sucursales || []).length ? `<div class="muted" style="font-size:12px">${p.hasta ? "Válido hasta el " + fecha(p.hasta + "T12:00") : ""}${p.hasta && (p.sucursales || []).length ? " · " : ""}${(p.sucursales || []).length ? "Solo en " + GG.esc(p.sucursales.join(", ")) : ""}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.regalo ? "Canjear regalo" : "Canjear premio"}</button></div>`).join("");
+    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza ? "" : " · te faltan " + p.faltan)}</div>${p.hasta ? `<div class="muted" style="font-size:12px">Válido hasta el ${fecha(p.hasta + "T12:00")}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.regalo ? "Canjear regalo" : "Canjear premio"}</button>${lugaresHtml(p)}</div>`).join("");
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
   }
@@ -177,6 +196,7 @@
       $("qr").innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
       $("qrPremio").textContent = r.premio;
       $("qrCod").textContent = r.codigo;
+      $("qrLugares").innerHTML = lugaresHtml(premios.find(x => String(x.id) === b.dataset.premio) || {}, true);
       $("listaPremios").classList.add("hide"); $("qrbox").classList.remove("hide");
       const fin = new Date(r.expira).getTime();
       const tic = () => {
