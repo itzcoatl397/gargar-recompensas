@@ -64,6 +64,7 @@
       }
       const c = r.cliente;
       $("hola").textContent = (r.nuevo ? "¡Bienvenido, " : "¡Hola de nuevo, ") + c.nombre.split(" ")[0] + "!";
+      if (!r.nuevo && !localStorage.getItem("gg_k")) extra += " Ya estabas registrado: te mandamos por WhatsApp tu link para entrar a tu cuenta y hacer tu pedido.";
       $("pts").textContent = c.puntos;
       $("faltan").innerHTML = (c.puede_canjear ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja.` : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`) + GG.esc(extra);
       $("btnWa").href = GG.waLink("Hola Gar-Gar 👋 Ya me registré en Recompensas. Quiero recibir mis puntos y promos.");

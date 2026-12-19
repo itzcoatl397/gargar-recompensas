@@ -90,6 +90,8 @@
 <script>
 (function(){
   const $ = id => document.getElementById(id);
+  const qk = new URLSearchParams(location.search).get("k");
+  if (qk) { localStorage.setItem("gg_k", qk); history.replaceState(null, "", "/pedido/"); }
   const clave = localStorage.getItem("gg_k");
   let menu = [], cat = null, cant = {}, timer;
 
