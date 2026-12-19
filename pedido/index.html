@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Hacer mi pedido · Gar-Gar Recompensas</title>
+<meta name="theme-color" content="#c8006b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+<style>
+.wrap{padding-bottom:110px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin:0 -4px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:0 0 auto;border:2px solid var(--rosa);background:#fff;color:var(--rosa);font:inherit;font-weight:700;font-size:14px;padding:8px 14px;border-radius:99px;cursor:pointer}
+.cats button.on{background:var(--rosa);color:#fff}
+.prod{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--borde)}
+.prod:last-child{border-bottom:0}
+.prod .dot{width:14px;height:14px;border-radius:50%}
+.prod b{display:block;font-size:15px;line-height:1.25}
+.prod .pr{color:var(--gris);font-size:14px}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:38px;height:38px;border-radius:50%;border:2px solid var(--rosa);background:#fff;color:var(--rosa);font-size:20px;font-weight:800;line-height:1;cursor:pointer}
+.qty button.add{background:var(--rosa);color:#fff}
+.qty span{min-width:18px;text-align:center;font-weight:800}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -6px 24px rgba(59,36,24,.12);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.barra .in{max-width:460px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.barra .btn{margin:0;flex:1}
+.barra .tt{font-weight:800;font-size:18px;white-space:nowrap}
+.barra .tt small{display:block;font-weight:400;font-size:12px;color:var(--gris)}
+#qr{width:250px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
+#qr svg{display:block;width:100%;height:auto}
+.cod{font-size:30px;font-weight:800;letter-spacing:5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">Gar<span>-</span>Gar</div><p>Haz tu pedido · Frappé &amp; Donuts</p></div>
+<div class="wrap">
+
+  <div class="card" id="cargando"><p class="center muted">Cargando el menú…</p></div>
+
+  <div class="card hide" id="sinSesion">
+    <h1>Inicia sesión para pedir</h1>
+    <p class="muted">Para hacer tu pedido necesitas tu cuenta de Gar-Gar Recompensas. Así tu compra suma puntos.</p>
+    <a class="btn" href="/registro/">Registrarme</a>
+    <a class="btn sec" href="/mi/">Ya tengo cuenta</a>
+  </div>
+
+  <!-- Armar pedido -->
+  <div id="armar" class="hide">
+    <div class="card">
+      <h1 id="hola">Haz tu pedido</h1>
+      <p class="muted" style="margin:0 0 12px">Elige tus productos. Te damos un código QR: muéstralo en caja, solo pagas y listo.</p>
+      <div class="cats" id="cats"></div>
+      <div id="lista"></div>
+    </div>
+    <div class="err" id="errPedido"></div>
+  </div>
+
+  <!-- Pedido listo (QR) -->
+  <div id="listo" class="hide">
+    <div class="card center">
+      <span class="pill">Pedido listo</span>
+      <h1 style="margin-top:10px">Muestra este código en caja</h1>
+      <div id="qr"></div>
+      <div class="cod" id="cod"></div>
+      <p class="muted" id="vence"></p>
+    </div>
+    <div class="card">
+      <h2>Tu pedido</h2>
+      <div class="ticket" id="resumen" style="margin:0"></div>
+      <p class="muted" style="margin-top:10px">Pagas en caja. Precios y promociones del día se aplican al cobrar.</p>
+      <button class="btn sec" id="cambiar" type="button">Cambiar mi pedido</button>
+      <a class="btn sec" href="/mi/">Ver mis puntos</a>
+    </div>
+  </div>
+
+  <div class="foot">Gar-Gar Frappé &amp; Donuts · <a href="/privacidad.html">Aviso de privacidad</a></div>
+</div>
+
+<div class="barra hide" id="barra"><div class="in">
+  <div class="tt" id="tt">$0<small>0 productos</small></div>
+  <button class="btn" id="generar" type="button" disabled>Generar mi pedido</button>
+</div></div>
+
+<script src="/config.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/qrcode.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const clave = localStorage.getItem("gg_k");
+  let menu = [], cat = null, cant = {}, timer;
+
+  function ver(id){ ["cargando", "sinSesion", "armar", "listo"].forEach(x => $(x).classList.toggle("hide", x !== id)); $("barra").classList.toggle("hide", id !== "armar"); }
+
+  function pintarMenu(){
+    const cats = [...new Set(menu.map(p => p.cat))];
+    if (!cat || !cats.includes(cat)) cat = cats[0];
+    $("cats").innerHTML = cats.map(c => `<button type="button" data-c="${GG.esc(c)}" class="${c === cat ? "on" : ""}">${GG.esc(c)}</button>`).join("");
+    $("lista").innerHTML = menu.filter(p => p.cat === cat).map(p => {
+      const q = cant[p.id] || 0;
+      return `<div class="prod"><i class="dot" style="background:${GG.esc(p.color || "#e12fb0")}"></i><div><b>${GG.esc(p.nombre)}</b><span class="pr">${GG.money(p.precio)}</span></div>
+        <div class="qty">${q ? `<button type="button" data-m="${GG.esc(p.id)}" aria-label="Quitar uno">−</button><span>${q}</span>` : ""}<button type="button" class="add" data-a="${GG.esc(p.id)}" aria-label="Agregar">+</button></div></div>`;
+    }).join("") || `<p class="muted">No hay productos en esta categoría.</p>`;
+    const n = Object.values(cant).reduce((a, b) => a + b, 0);
+    const tot = menu.reduce((a, p) => a + (cant[p.id] || 0) * p.precio, 0);
+    $("tt").innerHTML = `${GG.money(tot)}<small>${n} producto${n === 1 ? "" : "s"}</small>`;
+    $("generar").disabled = !n;
+  }
+
+  function pintarListo(k){
+    clearInterval(timer);
+    $("qr").innerHTML = GG.qrSvg(k.qr, 8); $("qr").style.opacity = 1;
+    $("cod").textContent = k.codigo;
+    $("resumen").innerHTML = k.items.map(i => `<div class="row"><span>${i.q} × ${GG.esc(i.nombre)}</span><span>${GG.money(i.q * i.precio)}</span></div>`).join("")
+      + `<div class="row tot"><span>Total aprox.</span><span>${GG.money(k.total)}</span></div>`;
+    const fin = new Date(k.expira).getTime();
+    const tic = () => {
+      const m = Math.max(0, Math.round((fin - Date.now()) / 60000));
+      $("vence").textContent = m ? `Válido por ${m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"}. Se usa una sola vez.` : "Este pedido venció. Haz uno nuevo.";
+      if (!m) { clearInterval(timer); $("qr").style.opacity = .2; }
+    };
+    tic(); timer = setInterval(tic, 30000);
+    ver("listo"); scrollTo(0, 0);
+  }
+
+  async function iniciar(){
+    if (!clave) return ver("sinSesion");
+    try {
+      const [c, m] = await Promise.all([GG.rpc("mi_cuenta", {p_clave: clave}), GG.rpc("menu_publico", {})]);
+      menu = m || [];
+      if (!menu.length && !c.pedido) { $("cargando").innerHTML = `<h1 class="center">Por ahora no hay pedidos en línea</h1><p class="center muted">Los pedidos se abren durante nuestros eventos. Mientras, sigue sumando puntos en cada compra.</p><a class="btn sec" href="/mi/">Ver mis puntos</a>`; return; }
+      $("hola").textContent = "¿Qué se te antoja, " + c.nombre.split(" ")[0] + "?";
+      if (c.pedido) return pintarListo(c.pedido);
+      pintarMenu(); ver("armar");
+    } catch (e) {
+      if (/sesión|Link/i.test(e.message)) { localStorage.removeItem("gg_k"); return ver("sinSesion"); }
+      $("cargando").innerHTML = `<p class="center">No se pudo cargar el menú. Revisa tu internet e intenta otra vez.</p>`;
+    }
+  }
+
+  $("cats").addEventListener("click", e => { const c = e.target.dataset.c; if (c) { cat = c; pintarMenu(); } });
+  $("lista").addEventListener("click", e => {
+    const a = e.target.dataset.a, m = e.target.dataset.m;
+    if (a) cant[a] = Math.min(20, (cant[a] || 0) + 1);
+    else if (m) { cant[m] = (cant[m] || 0) - 1; if (cant[m] <= 0) delete cant[m]; }
+    else return;
+    pintarMenu();
+  });
+  $("generar").onclick = async () => {
+    const b = $("generar"); b.disabled = true; b.textContent = "Generando…"; $("errPedido").style.display = "none";
+    try {
+      const k = await GG.rpc("cuenta_crear_pedido", {p_clave: clave, p_items: Object.entries(cant).map(([id, q]) => ({id, q}))});
+      cant = {}; pintarListo(k);
+    } catch (e) { $("errPedido").textContent = e.message; $("errPedido").style.display = "block"; b.disabled = false; }
+    b.textContent = "Generar mi pedido";
+  };
+  $("cambiar").onclick = async () => {
+    clearInterval(timer);
+    try { await GG.rpc("cuenta_cancelar_pedido", {p_clave: clave}); } catch (e) {}
+    try { menu = await GG.rpc("menu_publico", {}) || menu; } catch (e) {}
+    pintarMenu(); ver("armar");
+  };
+  iniciar();
+})();
+</script>
+</body>
+</html>

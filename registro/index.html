@@ -35,6 +35,7 @@
     <div class="pts"><div class="num" id="pts">0</div><div class="muted">puntos</div></div>
     <div class="bar"><i id="barra" style="width:0"></i></div>
     <p class="center muted" id="faltan"></p>
+    <a class="btn hide" href="/pedido/" id="btnPedido">🛒 Hacer mi pedido</a>
     <a class="btn wa" id="btnWa" target="_blank" rel="noopener">Activar avisos por WhatsApp</a>
     <p class="center muted" style="font-size:12px;margin-top:8px">En cada compra pide tu ticket y registra el código para sumar puntos.</p>
     <a class="btn sec" href="/mi/" id="btnCuenta">Ver mi cuenta</a>
@@ -67,6 +68,7 @@
       $("faltan").innerHTML = (c.puede_canjear ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja.` : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`) + GG.esc(extra);
       $("btnWa").href = GG.waLink("Hola Gar-Gar 👋 Ya me registré en Recompensas. Quiero recibir mis puntos y promos.");
       $("registro").classList.add("hide"); $("listo").classList.remove("hide");
+      if (localStorage.getItem("gg_k")) GG.rpc("evento_activo", {}).then(e => { if (e) { $("btnPedido").textContent = "🛒 Hacer mi pedido en " + e.nombre; $("btnPedido").classList.remove("hide"); } }).catch(() => {});
       setTimeout(()=>{$("barra").style.width = Math.min(100, c.puntos / c.meta * 100) + "%";}, 100);
     }catch(e){ $("err").textContent = e.message; $("err").style.display = "block"; btn.disabled = false; btn.textContent = "Registrarme"; }
   });

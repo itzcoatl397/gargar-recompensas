@@ -55,6 +55,8 @@
       <p class="center muted" id="faltan"></p>
     </div>
 
+    <a class="btn hide" href="/pedido/" id="btnPedido">🛒 Hacer mi pedido</a>
+
     <div class="card" id="premios">
       <h2>Mis premios</h2>
       <div id="listaPremios"></div>
@@ -123,6 +125,8 @@
               : `<b>Bono de bienvenida</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)}</span><span></span>`;
       return `<div class="mov">${t}</div>`;
     }).join("") : `<p class="muted">Aún no tienes movimientos.</p>`;
+    if (c.pedido) { $("btnPedido").textContent = "📱 Ver mi pedido listo (" + c.pedido.codigo + ")"; $("btnPedido").classList.remove("hide"); }
+    else GG.rpc("evento_activo", {}).then(e => { if (e) { $("btnPedido").textContent = "🛒 Hacer mi pedido en " + e.nombre; $("btnPedido").classList.remove("hide"); } }).catch(() => {});
     const ps = c.premios || [];
     $("premios").classList.toggle("hide", !ps.length);
     $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b><div class="muted">${p.puntos} puntos${p.alcanza ? "" : " · te faltan " + p.faltan}</div></div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>Canjear premio</button></div>`).join("");
