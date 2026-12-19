@@ -13,12 +13,13 @@ body{margin:0;font-family:Poppins,system-ui,sans-serif;background:#eee}
 h1{font-size:46px;line-height:1.1;margin:.3in 0 .1in}
 p{font-size:24px;margin:0 0 .3in;opacity:.95}
 .qr{background:#fff;border-radius:28px;padding:22px}
-.qr svg{width:4.2in;height:4.2in;display:block}
+.qr svg{width:3.8in;height:3.8in;display:block}
 .url{font-size:24px;font-weight:800;margin-top:.25in}
 .pasos{font-size:20px;margin-top:.2in;opacity:.95}
 .no-print{text-align:center;padding:12px;font-family:system-ui}
 @media print{.no-print{display:none}body{background:#c8006b}}
 </style>
+<link rel="icon" type="image/png" sizes="64x64" href="/img/logo-64.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 </head>
 <body>
 <div class="no-print">Imprime en tamaño carta (activa "gráficos de fondo").
@@ -26,7 +27,7 @@ p{font-size:24px;margin:0 0 .3in;opacity:.95}
   · Origen del registro: <input id="o" value="Stand evento" size="14"> <button onclick="pintar()">Actualizar</button> <button onclick="print()">Imprimir</button>
   <div id="prev" style="margin-top:8px;font-size:13px;color:#444;max-width:760px;margin-left:auto;margin-right:auto;word-break:break-all"></div></div>
 <div class="hoja">
-  <div class="logo">Gar<span>-</span>Gar</div>
+  <img src="/img/logo-640.png" alt="Gar-Gar Frappé &amp; Donuts" style="width:2.6in;height:2.6in;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))">
   <h1 id="tit">Escanea y gana puntos de regalo 🎁</h1>
   <p id="sub">Regístrate en Recompensas y cada compra te acerca a un frappé gratis.</p>
   <div class="qr" id="qr"></div>
