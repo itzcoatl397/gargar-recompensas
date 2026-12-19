@@ -15,6 +15,14 @@
 .mov b{font-size:15px}
 .mov .p{font-weight:800;font-size:16px;color:var(--ok);text-align:right}
 .mov .p.neg{color:var(--rosa)}
+.prem{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--borde)}
+.prem:last-child{border-bottom:0}
+.prem .btn{width:auto;margin:0;padding:10px 18px;font-size:15px}
+.prem .btn:disabled{opacity:.45}
+.qrbox{text-align:center}
+.qrbox #qr{width:240px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
+.qrbox #qr svg{display:block;width:100%;height:auto}
+.qrbox .cod{font-size:26px;font-weight:800;letter-spacing:4px}
 .ok{background:#e6f6ec;color:var(--ok);padding:10px 12px;border-radius:12px;font-size:14px;margin-top:12px}
 </style>
 </head>
@@ -47,6 +55,20 @@
       <p class="center muted" id="faltan"></p>
     </div>
 
+    <div class="card" id="premios">
+      <h2>Mis premios</h2>
+      <div id="listaPremios"></div>
+      <div class="err" id="errPremio"></div>
+      <div class="qrbox hide" id="qrbox">
+        <p style="margin:6px 0 0">Muestra este código en caja para recibir tu</p>
+        <h2 id="qrPremio" style="margin:2px 0"></h2>
+        <div id="qr"></div>
+        <div class="cod" id="qrCod"></div>
+        <p class="muted" id="qrVence"></p>
+        <button class="btn sec" id="qrListo" type="button">Ya me lo entregaron</button>
+      </div>
+    </div>
+
     <div class="card">
       <h2>Registrar un ticket</h2>
       <p class="muted" style="margin-top:-4px">Escribe el código de 7 letras que viene al pie de tu ticket.</p>
@@ -71,6 +93,7 @@
 </div>
 <script src="/config.js"></script>
 <script src="/js/api.js"></script>
+<script src="/js/qrcode.js"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -91,7 +114,7 @@
     $("pts").textContent = c.puntos;
     setTimeout(() => { $("barra").style.width = Math.min(100, c.puntos / c.meta * 100) + "%"; }, 80);
     $("faltan").innerHTML = c.puede_canjear
-      ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja con tu WhatsApp.`
+      ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Canjéalo abajo en <b>Mis premios</b>.`
       : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`;
     const h = c.historial || [];
     $("hist").innerHTML = h.length ? h.map(m => {
@@ -100,6 +123,9 @@
               : `<b>Bono de bienvenida</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)}</span><span></span>`;
       return `<div class="mov">${t}</div>`;
     }).join("") : `<p class="muted">Aún no tienes movimientos.</p>`;
+    const ps = c.premios || [];
+    $("premios").classList.toggle("hide", !ps.length);
+    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b><div class="muted">${p.puntos} puntos${p.alcanza ? "" : " · te faltan " + p.faltan}</div></div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>Canjear premio</button></div>`).join("");
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
   }
@@ -131,6 +157,31 @@
     } catch (e) { $("errTicket").textContent = e.message; $("errTicket").style.display = "block"; }
     b.disabled = false;
   });
+
+  let qrTimer;
+  function cerrarQR(){ clearInterval(qrTimer); $("qrbox").classList.add("hide"); $("listaPremios").classList.remove("hide"); }
+  $("listaPremios").addEventListener("click", async ev => {
+    const b = ev.target.closest("[data-premio]"); if (!b || b.disabled) return;
+    b.disabled = true; $("errPremio").style.display = "none";
+    try {
+      const r = await GG.rpc("cuenta_generar_canje", {p_clave: clave, p_premio_id: +b.dataset.premio});
+      const q = qrcode(0, "M"); q.addData(r.qr); q.make();
+      $("qr").innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
+      $("qrPremio").textContent = r.premio;
+      $("qrCod").textContent = r.codigo;
+      $("listaPremios").classList.add("hide"); $("qrbox").classList.remove("hide");
+      const fin = new Date(r.expira).getTime();
+      const tic = () => {
+        const s = Math.max(0, Math.round((fin - Date.now()) / 1000));
+        $("qrVence").textContent = s ? `Vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min. Se usa una sola vez; tus ${r.puntos} puntos se descuentan cuando la caja lo confirme.` : "Este código venció. Genera uno nuevo.";
+        if (!s) { clearInterval(qrTimer); $("qr").style.opacity = .2; }
+      };
+      $("qr").style.opacity = 1; clearInterval(qrTimer); tic(); qrTimer = setInterval(tic, 1000);
+      $("qrbox").scrollIntoView({behavior: "smooth", block: "center"});
+    } catch (e) { $("errPremio").textContent = e.message; $("errPremio").style.display = "block"; }
+    b.disabled = false;
+  });
+  $("qrListo").onclick = async () => { cerrarQR(); try { pintar(await GG.rpc("mi_cuenta", {p_clave: clave})); } catch (e) {} };
 
   $("salir").onclick = () => { localStorage.removeItem("gg_k"); clave = null; location.href = "/"; };
   cargar();
