@@ -1,0 +1,12 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/t/:token"
+  to = "/t/index.html?c=:token"
+  status = 200
+
+[[headers]]
+  for = "/caja/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

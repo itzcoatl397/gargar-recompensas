@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Únete a Gar-Gar Recompensas</title>
+<meta name="theme-color" content="#c8006b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<div class="top"><div class="logo">Gar<span>-</span>Gar</div><p>Recompensas · Frappé &amp; Donuts</p></div>
+<div class="wrap">
+  <div class="card" id="registro">
+    <span class="pill" id="regalo">🎁 Puntos de regalo al registrarte</span>
+    <h1 style="margin-top:10px">Únete y cada compra te acerca a un frappé gratis</h1>
+    <p class="muted" id="sub">Solo te pedimos 3 datos.</p>
+    <form id="f" autocomplete="on">
+      <label for="nombre">Tu nombre</label>
+      <input id="nombre" name="name" autocomplete="name" required maxlength="80" placeholder="Ej. Ana López">
+      <label for="wa">WhatsApp</label>
+      <input id="wa" name="tel" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos, ej. 771 123 4567">
+      <label for="correo">Correo</label>
+      <input id="correo" name="email" type="email" autocomplete="email" placeholder="tu@correo.com">
+      <label for="cod">¿Ya compraste? Código de tu ticket (opcional)</label>
+      <input id="cod" maxlength="12" autocapitalize="characters" placeholder="Ej. K7M2QXR" style="text-transform:uppercase;letter-spacing:2px">
+      <label class="check"><input type="checkbox" id="acepta" checked> Quiero recibir promos y avisos de mis puntos por WhatsApp y correo. Consulta el <a href="/privacidad.html" target="_blank">aviso de privacidad</a>.</label>
+      <button class="btn" id="enviar" type="submit">Registrarme</button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+  <div class="card hide" id="listo">
+    <p class="center" style="font-size:40px;margin:0">🎉</p>
+    <h1 class="center" id="hola">¡Bienvenido!</h1>
+    <div class="pts"><div class="num" id="pts">0</div><div class="muted">puntos</div></div>
+    <div class="bar"><i id="barra" style="width:0"></i></div>
+    <p class="center muted" id="faltan"></p>
+    <a class="btn wa" id="btnWa" target="_blank" rel="noopener">Activar avisos por WhatsApp</a>
+    <p class="center muted" style="font-size:12px;margin-top:8px">En cada compra pide tu ticket y registra el código para sumar puntos.</p>
+  </div>
+  <div class="foot">Gar-Gar Frappé &amp; Donuts · Pachuca, Hgo.</div>
+</div>
+<script src="/config.js"></script>
+<script src="/js/api.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const origen = new URLSearchParams(location.search).get("o") || "Stand evento";
+  $("f").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const btn = $("enviar"); btn.disabled = true; btn.textContent = "Guardando…"; $("err").style.display = "none";
+    const cod = $("cod").value.replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    const datos = {p_nombre:$("nombre").value, p_whatsapp:$("wa").value, p_correo:$("correo").value || null, p_acepta:$("acepta").checked};
+    try{
+      let r = await GG.rpc("registrar_cliente", Object.assign({p_origen: origen}, datos));
+      let extra = "";
+      if(cod){
+        try{ const t = await GG.rpc("reclamar_ticket", Object.assign({p_token: cod}, datos)); r.cliente = t.cliente; extra = ` Sumamos ${t.puntos_ticket} puntos de tu ticket ${t.folio}.`; }
+        catch(e){ extra = " (El código de ticket no se pudo sumar: " + e.message + ")"; }
+      }
+      const c = r.cliente;
+      $("hola").textContent = (r.nuevo ? "¡Bienvenido, " : "¡Hola de nuevo, ") + c.nombre.split(" ")[0] + "!";
+      $("pts").textContent = c.puntos;
+      $("faltan").innerHTML = (c.puede_canjear ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja.` : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`) + GG.esc(extra);
+      $("btnWa").href = GG.waLink("Hola Gar-Gar 👋 Ya me registré en Recompensas. Quiero recibir mis puntos y promos.");
+      $("registro").classList.add("hide"); $("listo").classList.remove("hide");
+      setTimeout(()=>{$("barra").style.width = Math.min(100, c.puntos / c.meta * 100) + "%";}, 100);
+    }catch(e){ $("err").textContent = e.message; $("err").style.display = "block"; btn.disabled = false; btn.textContent = "Registrarme"; }
+  });
+})();
+</script>
+</body>
+</html>

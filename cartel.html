@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartel QR · Gar-Gar Recompensas</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800&display=swap" rel="stylesheet">
+<style>
+@page{size:letter;margin:0}
+body{margin:0;font-family:Poppins,system-ui,sans-serif;background:#eee}
+.hoja{width:8.5in;height:11in;margin:0 auto;background:#c8006b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:.6in}
+.logo{font-size:84px;font-weight:800;letter-spacing:-2px;line-height:1}
+.logo span{color:#ffd3e8}
+h1{font-size:46px;line-height:1.1;margin:.3in 0 .1in}
+p{font-size:24px;margin:0 0 .3in;opacity:.95}
+.qr{background:#fff;border-radius:28px;padding:22px}
+.qr svg{width:4.2in;height:4.2in;display:block}
+.url{font-size:24px;font-weight:800;margin-top:.25in}
+.pasos{font-size:20px;margin-top:.2in;opacity:.95}
+.no-print{text-align:center;padding:12px;font-family:system-ui}
+@media print{.no-print{display:none}body{background:#c8006b}}
+</style>
+</head>
+<body>
+<div class="no-print">Imprime en tamaño carta (activa "gráficos de fondo"). Origen del registro: <input id="o" value="Stand evento"> <button onclick="pintar()">Actualizar</button> <button onclick="print()">Imprimir</button></div>
+<div class="hoja">
+  <div class="logo">Gar<span>-</span>Gar</div>
+  <h1>Escanea y gana puntos de regalo 🎁</h1>
+  <p>Regístrate en Recompensas y cada compra te acerca a un frappé gratis.</p>
+  <div class="qr" id="qr"></div>
+  <div class="url" id="url"></div>
+  <div class="pasos">1. Escanea · 2. Nombre, WhatsApp y correo · 3. ¡Listo!</div>
+</div>
+<script src="/js/qrcode.js"></script>
+<script>
+function pintar(){
+  const u = location.origin + "/registro/?o=" + encodeURIComponent(document.getElementById("o").value);
+  const q = qrcode(0,"M"); q.addData(u); q.make();
+  document.getElementById("qr").innerHTML = q.createSvgTag({cellSize:8, margin:1, scalable:true});
+  document.getElementById("url").textContent = location.host.replace(/^www\./,"") + "/registro";
+}
+pintar();
+</script>
+</body>
+</html>

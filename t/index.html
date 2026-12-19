@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tu ticket · Gar-Gar Recompensas</title>
+<meta name="theme-color" content="#c8006b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<div class="top"><div class="logo">Gar<span>-</span>Gar</div><p>Recompensas · Frappé &amp; Donuts</p></div>
+<div class="wrap">
+
+  <div class="card" id="cargando"><p class="center muted">Cargando tu ticket…</p></div>
+
+  <!-- Registro -->
+  <div class="card hide" id="registro">
+    <span class="pill" id="regalo">🎁 +10 puntos de regalo</span>
+    <h1 style="margin-top:10px">Gana <span id="ptsTicket">0</span> puntos con esta compra</h1>
+    <p class="muted">Junta <b id="metaTxt">100</b> puntos y llévate un <b id="premioTxt">frappé gratis</b>. Solo te pedimos 3 datos.</p>
+    <form id="f" autocomplete="on">
+      <label for="nombre">Tu nombre</label>
+      <input id="nombre" name="name" autocomplete="name" required maxlength="80" placeholder="Ej. Ana López">
+      <label for="wa">WhatsApp</label>
+      <input id="wa" name="tel" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos, ej. 771 123 4567">
+      <label for="correo">Correo</label>
+      <input id="correo" name="email" type="email" autocomplete="email" placeholder="tu@correo.com">
+      <label class="check"><input type="checkbox" id="acepta" checked> Quiero recibir promos y avisos de mis puntos por WhatsApp y correo. Consulta el <a href="/privacidad.html" target="_blank">aviso de privacidad</a>.</label>
+      <button class="btn" id="enviar" type="submit">Sumar mis puntos</button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+
+  <!-- Resultado -->
+  <div class="card hide" id="listo">
+    <p class="center" style="font-size:40px;margin:0">🎉</p>
+    <h1 class="center" id="hola">¡Listo!</h1>
+    <div class="pts"><div class="num" id="pts">0</div><div class="muted">puntos</div></div>
+    <div class="bar"><i id="barra" style="width:0"></i></div>
+    <p class="center muted" id="faltan"></p>
+    <a class="btn wa" id="btnWa" target="_blank" rel="noopener">Recibir mi ticket por WhatsApp</a>
+    <p class="center muted" style="font-size:12px;margin-top:8px">Te llega tu ticket y el aviso de cada punto que ganes.</p>
+  </div>
+
+  <!-- Ticket -->
+  <div class="card hide" id="tk">
+    <h2>Ticket <span id="folio"></span></h2>
+    <div class="ticket" id="detalle"></div>
+  </div>
+
+  <div class="foot">Gar-Gar Frappé &amp; Donuts · Pachuca, Hgo.</div>
+</div>
+<script src="/config.js"></script>
+<script src="/js/api.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const token = (new URLSearchParams(location.search).get("c") || decodeURIComponent(location.pathname.split("/t/")[1] || "")).replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+  let T = null;
+
+  function pintarTicket(t){
+    $("folio").textContent = t.folio;
+    const f = new Date(t.fecha);
+    let h = `<div class="row"><span>${GG.esc(t.sucursal)}</span><span>${f.toLocaleDateString("es-MX")} ${f.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})}</span></div>`;
+    (t.items||[]).forEach(i => {
+      const n = i.n || i.nombre || i.name || "Producto", q = i.q || i.cantidad || i.qty || 1, p = i.p ?? i.precio ?? i.price;
+      h += `<div class="row"><span>${q} × ${GG.esc(n)}</span><span>${p!=null?GG.money(p*q):""}</span></div>`;
+    });
+    h += `<div class="row tot"><span>Total</span><span>${GG.money(t.total)}</span></div>`;
+    h += `<div class="row"><span>Puntos de esta compra</span><b>+${t.puntos}</b></div>`;
+    $("detalle").innerHTML = h;
+    $("tk").classList.remove("hide");
+  }
+  function pintarCliente(c, folio){
+    $("hola").textContent = "¡Listo, " + c.nombre.split(" ")[0] + "!";
+    $("pts").textContent = c.puntos;
+    setTimeout(()=>{$("barra").style.width = Math.min(100, c.puntos / c.meta * 100) + "%";}, 100);
+    $("faltan").innerHTML = c.puede_canjear
+      ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja.`
+      : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`;
+    $("btnWa").href = GG.waLink("Hola Gar-Gar 👋 Quiero mi ticket " + folio + " y mis puntos de recompensa.");
+    $("listo").classList.remove("hide");
+  }
+
+  async function cargar(){
+    try{
+      if(!token) throw new Error("Este enlace no tiene ticket. Escribe el código que viene en tu ticket.");
+      T = await GG.rpc("ver_ticket", {p_token: token});
+      $("cargando").classList.add("hide");
+      if(T.reclamado && T.cliente){ pintarCliente(T.cliente, T.folio); }
+      else {
+        $("ptsTicket").textContent = T.puntos;
+        $("metaTxt").textContent = T.meta;
+        $("premioTxt").textContent = T.premio.toLowerCase();
+        if(T.bono_registro>0) $("regalo").textContent = "🎁 +" + T.bono_registro + " puntos de regalo al registrarte"; else $("regalo").classList.add("hide");
+        const guard = JSON.parse(localStorage.getItem("gg_cliente")||"null");
+        if(guard){ $("nombre").value = guard.nombre||""; $("wa").value = guard.wa||""; $("correo").value = guard.correo||""; }
+        $("registro").classList.remove("hide");
+      }
+      pintarTicket(T);
+    }catch(e){ $("cargando").innerHTML = `<p class="center">😕 ${GG.esc(e.message)}</p>`; }
+  }
+
+  $("f").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const btn = $("enviar"); btn.disabled = true; btn.textContent = "Guardando…"; $("err").style.display = "none";
+    try{
+      const r = await GG.rpc("reclamar_ticket", {p_token: token, p_nombre: $("nombre").value, p_whatsapp: $("wa").value, p_correo: $("correo").value || null, p_acepta: $("acepta").checked});
+      localStorage.setItem("gg_cliente", JSON.stringify({nombre:$("nombre").value, wa:$("wa").value, correo:$("correo").value}));
+      $("registro").classList.add("hide");
+      pintarCliente(r.cliente, r.folio);
+      window.scrollTo({top:0, behavior:"smooth"});
+    }catch(e){ $("err").textContent = e.message; $("err").style.display = "block"; btn.disabled = false; btn.textContent = "Sumar mis puntos"; }
+  });
+  cargar();
+})();
+</script>
+</body>
+</html>

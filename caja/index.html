@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Caja · Gar-Gar Recompensas</title>
+<meta name="theme-color" content="#c8006b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+<div class="top" style="padding-bottom:22px;border-radius:0"><div class="logo">Gar<span>-</span>Gar · Caja</div><p id="sucTxt">Recompensas</p></div>
+<div class="wrap caja">
+
+  <!-- Entrar -->
+  <div class="card hide" id="login" style="margin-top:20px;max-width:460px;margin-left:auto;margin-right:auto">
+    <h1>Entrar a caja</h1>
+    <label for="clave">Clave de caja</label>
+    <input id="clave" type="password" autocomplete="current-password">
+    <label for="suc">Sucursal</label>
+    <select id="suc"></select>
+    <button class="btn" id="entrar">Entrar</button>
+    <div class="err" id="errLogin"></div>
+  </div>
+
+  <div id="app" class="hide" style="margin-top:20px">
+    <div class="tabs">
+      <button data-tab="venta" class="on">Nueva venta</button>
+      <button data-tab="canje">Canjear premio</button>
+      <button data-tab="resumen">Hoy</button>
+      <button id="salir" style="flex:0;min-width:90px">Salir</button>
+    </div>
+
+    <!-- Venta -->
+    <section id="tab-venta" class="grid2">
+      <div class="card" style="margin-top:0">
+        <h2>Productos</h2>
+        <div style="display:grid;grid-template-columns:1fr 110px 70px;gap:8px">
+          <input id="pNom" placeholder="Producto (opcional)">
+          <input id="pPre" type="number" inputmode="decimal" min="0" step="0.5" placeholder="$ precio">
+          <input id="pCan" type="number" inputmode="numeric" min="1" value="1">
+        </div>
+        <button class="btn sec" id="agregar" style="margin-top:10px">+ Agregar</button>
+        <table class="items" id="lista"></table>
+        <label for="total">Total cobrado</label>
+        <input id="total" type="number" inputmode="decimal" min="0" step="0.5" placeholder="$0" style="font-size:28px;font-weight:800">
+        <label for="waCli">WhatsApp del cliente (opcional)</label>
+        <input id="waCli" type="tel" inputmode="numeric" placeholder="Opcional: se le manda su ticket por WhatsApp">
+        <button class="btn" id="generar">Generar ticket</button>
+        <div class="err" id="errVenta"></div>
+      </div>
+      <div class="card qrbox" style="margin-top:0" id="qrCard">
+        <p class="muted" id="qrVacio" style="padding:60px 0">Aquí aparece el folio y el link del ticket para que el cliente sume sus puntos.</p>
+        <div id="qrOk" class="hide">
+          <div class="big" id="qFolio"></div>
+          <p class="muted" style="margin:2px 0 8px"><span id="qTotal"></span> · <b id="qPts"></b> puntos</p>
+          <p class="muted" style="margin:14px 0 4px">El cliente entra a este link para sumar sus puntos:</p>
+          <div id="qLink" style="font-size:22px;font-weight:800;color:var(--rosa);word-break:break-all"></div>
+          <p class="muted" style="margin:10px 0 4px">Código del ticket</p>
+          <div class="big" id="qCod" style="letter-spacing:4px"></div>
+          <p class="muted" id="qCli" style="margin:6px 0 0"></p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <button class="btn sec" id="imprimir">Imprimir ticket</button>
+            <button class="btn" id="otra">Siguiente venta</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Canje -->
+    <section id="tab-canje" class="hide">
+      <div class="card" style="margin-top:0;max-width:520px">
+        <h2>Canjear premio</h2>
+        <label for="waCanje">WhatsApp del cliente</label>
+        <input id="waCanje" type="tel" inputmode="numeric" placeholder="10 dígitos">
+        <button class="btn sec" id="buscar">Buscar</button>
+        <div id="cliBox" class="hide" style="margin-top:14px">
+          <h2 id="cNom"></h2>
+          <div class="pts"><div class="num" id="cPts"></div><div class="muted">puntos · <span id="cCompras"></span> compras</div></div>
+          <p class="center muted" id="cMsg"></p>
+          <button class="btn" id="canjear">Canjear</button>
+        </div>
+        <div class="err" id="errCanje"></div>
+      </div>
+    </section>
+
+    <!-- Resumen -->
+    <section id="tab-resumen" class="hide">
+      <div class="kpis" id="kpis"></div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="todas"> Ver todas las sucursales</label>
+    </section>
+  </div>
+</div>
+<div id="print"></div>
+<script src="/config.js"></script>
+<script src="/js/api.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let S = JSON.parse(localStorage.getItem("gg_caja")||"null");
+  let items = [], ultimo = null, clienteCanje = null;
+
+  GG.C.SUCURSALES.forEach(s => { const o = document.createElement("option"); o.textContent = s; $("suc").appendChild(o); });
+
+  function mostrar(){
+    if(S){ $("login").classList.add("hide"); $("app").classList.remove("hide"); $("sucTxt").textContent = "Sucursal: " + S.suc; }
+    else { $("app").classList.add("hide"); $("login").classList.remove("hide"); }
+  }
+  $("entrar").onclick = async () => {
+    $("errLogin").style.display = "none";
+    try{
+      await GG.rpc("caja_resumen", {p_key: $("clave").value, p_sucursal: null});
+      S = {key: $("clave").value, suc: $("suc").value}; localStorage.setItem("gg_caja", JSON.stringify(S)); mostrar();
+    }catch(e){ $("errLogin").textContent = e.message; $("errLogin").style.display = "block"; }
+  };
+  $("salir").onclick = () => { localStorage.removeItem("gg_caja"); S = null; mostrar(); };
+
+  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+    ["venta","canje","resumen"].forEach(t => $("tab-"+t).classList.toggle("hide", t !== b.dataset.tab));
+    if(b.dataset.tab === "resumen") resumen();
+  });
+
+  // ---- Venta ----
+  function pintarItems(){
+    $("lista").innerHTML = items.map((i,k) => `<tr><td>${i.q} × ${GG.esc(i.n)}</td><td style="text-align:right">${GG.money(i.p*i.q)}</td><td style="width:30px"><button data-k="${k}">×</button></td></tr>`).join("");
+    $("lista").querySelectorAll("button").forEach(b => b.onclick = () => { items.splice(+b.dataset.k,1); pintarItems(); });
+    if(items.length) $("total").value = items.reduce((s,i)=>s+i.p*i.q,0);
+  }
+  $("agregar").onclick = () => {
+    const p = parseFloat($("pPre").value); if(!(p>=0)) { $("pPre").focus(); return; }
+    items.push({n: $("pNom").value.trim() || "Producto", p, q: Math.max(1, parseInt($("pCan").value)||1)});
+    $("pNom").value = ""; $("pPre").value = ""; $("pCan").value = 1; pintarItems(); $("pNom").focus();
+  };
+  $("generar").onclick = async () => {
+    const total = parseFloat($("total").value);
+    $("errVenta").style.display = "none";
+    if(!(total>0)){ $("errVenta").textContent = "Escribe el total cobrado."; $("errVenta").style.display = "block"; return; }
+    $("generar").disabled = true;
+    try{
+      const r = await GG.rpc("registrar_venta", {p_key:S.key, p_sucursal:S.suc, p_total:total, p_items:items, p_pos_ref:null, p_whatsapp:$("waCli").value || null});
+      ultimo = Object.assign({total, items:items.slice(), fecha:new Date()}, r);
+            $("qFolio").textContent = r.folio; $("qTotal").textContent = GG.money(total); $("qPts").textContent = "+" + r.puntos;
+      $("qLink").textContent = GG.ticketUrlCorta(r.token); $("qCod").textContent = r.token;
+      $("qCli").textContent = r.cliente ? `✅ Sumado a ${r.cliente.nombre}: ahora tiene ${r.cliente.puntos} puntos` : "";
+      $("qrVacio").classList.add("hide"); $("qrOk").classList.remove("hide");
+    }catch(e){ $("errVenta").textContent = e.message; $("errVenta").style.display = "block"; }
+    $("generar").disabled = false;
+  };
+  $("otra").onclick = () => { items = []; pintarItems(); $("total").value = ""; $("waCli").value = ""; $("qrOk").classList.add("hide"); $("qrVacio").classList.remove("hide"); $("pNom").focus(); };
+  $("imprimir").onclick = () => {
+    if(!ultimo) return;
+    const f = ultimo.fecha;
+    $("print").innerHTML = `<div style="text-align:center"><b style="font-size:16px">GAR-GAR</b><br>Frappé & Donuts<br>${GG.esc(S.suc)}<br>${f.toLocaleDateString("es-MX")} ${f.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})}<br>Folio ${ultimo.folio}</div><hr>`
+      + ultimo.items.map(i => `${i.q} x ${GG.esc(i.n)} <span style="float:right">${GG.money(i.p*i.q)}</span><br>`).join("")
+      + `<hr><b>TOTAL <span style="float:right">${GG.money(ultimo.total)}</span></b><br><br><div style="text-align:center">GANA ${ultimo.puntos} PUNTOS<br>Registra tu ticket en:<br><b style="font-size:14px">${GG.esc(GG.ticketUrlCorta(ultimo.token))}</b><br>Código: <b style="font-size:16px;letter-spacing:2px">${ultimo.token}</b><br><br>¡Gracias por tu compra!</div>`;
+    window.print();
+  };
+
+  // ---- Canje ----
+  $("buscar").onclick = async () => {
+    $("errCanje").style.display = "none"; $("cliBox").classList.add("hide");
+    try{
+      const c = await GG.rpc("caja_buscar", {p_key:S.key, p_whatsapp:$("waCanje").value});
+      if(!c) throw new Error("Ese WhatsApp no está registrado todavía.");
+      clienteCanje = c; pintarCanje(c);
+    }catch(e){ $("errCanje").textContent = e.message; $("errCanje").style.display = "block"; }
+  };
+  function pintarCanje(c){
+    $("cNom").textContent = c.nombre; $("cPts").textContent = c.puntos; $("cCompras").textContent = c.compras;
+    $("cMsg").innerHTML = c.puede_canjear ? `Puede canjear: <b>${GG.esc(c.premio)}</b> (${c.meta} puntos)` : `Le faltan ${c.faltan} puntos para ${GG.esc(c.premio)}`;
+    $("canjear").disabled = !c.puede_canjear; $("cliBox").classList.remove("hide");
+  }
+  $("canjear").onclick = async () => {
+    $("canjear").disabled = true;
+    try{
+      const c = await GG.rpc("caja_canjear", {p_key:S.key, p_whatsapp:$("waCanje").value, p_sucursal:S.suc});
+      pintarCanje(c); $("cMsg").innerHTML = "✅ Premio entregado. " + $("cMsg").innerHTML;
+    }catch(e){ $("errCanje").textContent = e.message; $("errCanje").style.display = "block"; $("canjear").disabled = false; }
+  };
+
+  // ---- Resumen ----
+  async function resumen(){
+    try{
+      const r = await GG.rpc("caja_resumen", {p_key:S.key, p_sucursal: $("todas").checked ? null : S.suc});
+      const tasa = r.ventas ? Math.round(r.reclamadas / r.ventas * 100) : 0;
+      $("kpis").innerHTML = [["Tickets", r.ventas], ["Vendido", GG.money(r.total)], ["Registrados", r.reclamadas + " (" + tasa + "%)"], ["Clientes nuevos", r.clientes_nuevos], ["Premios canjeados", r.canjes]]
+        .map(k => `<div class="kpi"><b>${k[1]}</b>${k[0]}</div>`).join("");
+    }catch(e){ $("kpis").innerHTML = `<div class="err" style="display:block">${GG.esc(e.message)}</div>`; }
+  }
+  $("todas").onchange = resumen;
+  mostrar();
+})();
+</script>
+</body>
+</html>
