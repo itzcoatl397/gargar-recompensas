@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Mi cuenta · Gar-Gar Recompensas</title>
+<meta name="theme-color" content="#c8006b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/estilo.css">
+<style>
+.mov{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--borde);font-size:14px}
+.mov:last-child{border-bottom:0}
+.mov b{font-size:15px}
+.mov .p{font-weight:800;font-size:16px;color:var(--ok);text-align:right}
+.mov .p.neg{color:var(--rosa)}
+.ok{background:#e6f6ec;color:var(--ok);padding:10px 12px;border-radius:12px;font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">Gar<span>-</span>Gar</div><p>Recompensas · Frappé &amp; Donuts</p></div>
+<div class="wrap">
+
+  <div class="card" id="cargando"><p class="center muted">Cargando tu cuenta…</p></div>
+
+  <!-- Sin sesión: pedir el link por WhatsApp -->
+  <div class="card hide" id="entrar">
+    <h1>Iniciar sesión</h1>
+    <p class="muted">Escribe tu WhatsApp y te mandamos por WhatsApp tu link personal para entrar a tu cuenta. Así nadie más puede ver tus puntos.</p>
+    <div class="err" id="errEntrar"></div>
+    <form id="fEntrar">
+      <label for="wa">Tu WhatsApp</label>
+      <input id="wa" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos, ej. 771 123 4567">
+      <button class="btn" id="btnEntrar" type="submit">Mandarme mi link</button>
+    </form>
+    <div class="ok hide" id="okEntrar">Listo. Si tu número está registrado, en un momento te llega tu link por WhatsApp. Ábrelo desde este celular.</div>
+    <p class="center muted" style="margin-top:18px">¿Aún no tienes cuenta? <a href="/registro/">Regístrate aquí</a></p>
+  </div>
+
+  <!-- Con sesión -->
+  <div id="cuenta" class="hide">
+    <div class="card">
+      <h1 class="center" id="hola"></h1>
+      <div class="pts"><div class="num" id="pts">0</div><div class="muted">puntos</div></div>
+      <div class="bar"><i id="barra" style="width:0"></i></div>
+      <p class="center muted" id="faltan"></p>
+    </div>
+
+    <div class="card">
+      <h2>Registrar un ticket</h2>
+      <p class="muted" style="margin-top:-4px">Escribe el código de 7 letras que viene al pie de tu ticket.</p>
+      <form id="fTicket">
+        <input id="cod" maxlength="12" autocapitalize="characters" autocomplete="off" required placeholder="Ej. K7M2QXR" style="text-transform:uppercase;letter-spacing:2px">
+        <button class="btn" id="btnTicket" type="submit">Sumar mis puntos</button>
+      </form>
+      <div class="err" id="errTicket"></div>
+      <div class="ok hide" id="okTicket"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mi historial</h2>
+      <div id="hist"></div>
+      <p class="muted" id="resumen" style="margin-top:10px"></p>
+    </div>
+
+    <button class="btn sec" id="salir">Cerrar sesión</button>
+  </div>
+
+  <div class="foot">Gar-Gar Frappé &amp; Donuts · Pachuca, Hgo. · <a href="/privacidad.html">Aviso de privacidad</a></div>
+</div>
+<script src="/config.js"></script>
+<script src="/js/api.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const fecha = d => new Date(d).toLocaleDateString("es-MX", {day:"numeric", month:"short", year:"numeric"});
+
+  // La clave llega en el link (?k=...). Se guarda en este celular y se quita de la barra de direcciones.
+  const qk = new URLSearchParams(location.search).get("k");
+  if (qk) { localStorage.setItem("gg_k", qk); history.replaceState(null, "", "/mi/"); }
+  let clave = localStorage.getItem("gg_k");
+
+  function verEntrar(msg){
+    $("cargando").classList.add("hide"); $("cuenta").classList.add("hide"); $("entrar").classList.remove("hide");
+    if (msg) { $("errEntrar").textContent = msg; $("errEntrar").style.display = "block"; }
+  }
+
+  function pintar(c){
+    $("hola").textContent = "¡Hola, " + c.nombre.split(" ")[0] + "!";
+    $("pts").textContent = c.puntos;
+    setTimeout(() => { $("barra").style.width = Math.min(100, c.puntos / c.meta * 100) + "%"; }, 80);
+    $("faltan").innerHTML = c.puede_canjear
+      ? `¡Ya tienes tu <b>${GG.esc(c.premio)}</b>! Pídelo en caja con tu WhatsApp.`
+      : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`;
+    const h = c.historial || [];
+    $("hist").innerHTML = h.length ? h.map(m => {
+      const t = m.tipo === "compra" ? `<b>Compra ${GG.esc(m.folio)}</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)} · ${GG.esc(m.sucursal || "")} · ${GG.money(m.total)}</span><span></span>`
+              : m.tipo === "canje" ? `<b>Canje: ${GG.esc(m.premio)}</b><span class="p neg">${m.puntos}</span><span class="muted">${fecha(m.fecha)}${m.sucursal ? " · " + GG.esc(m.sucursal) : ""}</span><span></span>`
+              : `<b>Bono de bienvenida</b><span class="p">+${m.puntos}</span><span class="muted">${fecha(m.fecha)}</span><span></span>`;
+      return `<div class="mov">${t}</div>`;
+    }).join("") : `<p class="muted">Aún no tienes movimientos.</p>`;
+    $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
+    $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
+  }
+
+  async function cargar(){
+    if (!clave) return verEntrar();
+    try { pintar(await GG.rpc("mi_cuenta", {p_clave: clave})); }
+    catch (e) { localStorage.removeItem("gg_k"); clave = null; verEntrar(e.message); }
+  }
+
+  $("fEntrar").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const b = $("btnEntrar"); b.disabled = true; $("errEntrar").style.display = "none";
+    try {
+      await GG.rpc("pedir_acceso", {p_whatsapp: $("wa").value});
+      $("fEntrar").classList.add("hide"); $("okEntrar").classList.remove("hide");
+    } catch (e) { $("errEntrar").textContent = e.message; $("errEntrar").style.display = "block"; b.disabled = false; }
+  });
+
+  $("fTicket").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const b = $("btnTicket"); b.disabled = true; $("errTicket").style.display = "none"; $("okTicket").classList.add("hide");
+    const cod = $("cod").value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    try {
+      const r = await GG.rpc("cuenta_registrar_ticket", {p_clave: clave, p_token: cod});
+      $("okTicket").textContent = r.repetido ? `El ticket ${r.folio} ya estaba en tu cuenta.` : `¡Listo! Sumaste ${r.puntos_ticket} puntos del ticket ${r.folio}.`;
+      $("okTicket").classList.remove("hide"); $("cod").value = "";
+      pintar(await GG.rpc("mi_cuenta", {p_clave: clave}));
+    } catch (e) { $("errTicket").textContent = e.message; $("errTicket").style.display = "block"; }
+    b.disabled = false;
+  });
+
+  $("salir").onclick = () => { localStorage.removeItem("gg_k"); clave = null; location.href = "/"; };
+  cargar();
+})();
+</script>
+</body>
+</html>

@@ -17,16 +17,8 @@
     <a class="btn" href="/registro/">Registrarme</a>
     <label for="cod" style="margin-top:22px">¿Tienes un ticket? Escribe su código</label>
     <div style="display:grid;grid-template-columns:1fr 110px;gap:8px"><input id="cod" maxlength="12" placeholder="Ej. K7M2QXR" style="text-transform:uppercase;letter-spacing:2px"><button class="btn sec" id="irCod" style="margin:0">Sumar</button></div>
-    <label for="wa" style="margin-top:22px">Consulta tus puntos</label>
-    <input id="wa" type="tel" inputmode="numeric" placeholder="Tu WhatsApp, 10 dígitos">
-    <button class="btn sec" id="ver">Ver mis puntos</button>
-    <div class="err" id="err"></div>
-    <div id="res" class="hide" style="margin-top:16px">
-      <h2 class="center" id="hola"></h2>
-      <div class="pts"><div class="num" id="pts"></div><div class="muted">puntos</div></div>
-      <div class="bar"><i id="barra" style="width:0"></i></div>
-      <p class="center muted" id="faltan"></p>
-    </div>
+    <label style="margin-top:22px">¿Ya estás registrado?</label>
+    <a class="btn sec" href="/mi/" id="ver" style="margin-top:0">Iniciar sesión y ver mis puntos</a>
   </div>
   <div class="foot">Gar-Gar Frappé &amp; Donuts · Pachuca, Hgo. · <a href="/privacidad.html">Aviso de privacidad</a></div>
 </div>
@@ -34,16 +26,7 @@
 <script src="/js/api.js"></script>
 <script>
 document.getElementById("irCod").onclick = () => { const c = document.getElementById("cod").value.replace(/[^A-Za-z0-9]/g,"").toUpperCase(); if(c) location.href = "/t/" + c; };
-document.getElementById("ver").onclick = async () => {
-  const $ = id => document.getElementById(id); $("err").style.display = "none"; $("res").classList.add("hide");
-  try{
-    const c = await GG.rpc("mis_puntos", {p_whatsapp: $("wa").value});
-    if(!c) throw new Error("Aún no tienes puntos. Entra al link de tu próximo ticket para registrarte.");
-    $("hola").textContent = "Hola, " + c.nombre; $("pts").textContent = c.puntos;
-    $("faltan").innerHTML = c.puede_canjear ? `¡Ya puedes pedir tu <b>${GG.esc(c.premio)}</b> en caja!` : `Te faltan <b>${c.faltan}</b> puntos para tu <b>${GG.esc(c.premio)}</b>.`;
-    $("res").classList.remove("hide"); setTimeout(()=>{$("barra").style.width = Math.min(100,c.puntos/c.meta*100)+"%";},50);
-  }catch(e){ $("err").textContent = e.message; $("err").style.display = "block"; }
-};
+if (localStorage.getItem("gg_k")) document.getElementById("ver").textContent = "Ver mi cuenta";
 </script>
 </body>
 </html>

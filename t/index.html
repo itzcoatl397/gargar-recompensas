@@ -41,6 +41,7 @@
     <p class="center muted" id="faltan"></p>
     <a class="btn wa" id="btnWa" target="_blank" rel="noopener">Recibir mi ticket por WhatsApp</a>
     <p class="center muted" style="font-size:12px;margin-top:8px">Te llega tu ticket y el aviso de cada punto que ganes.</p>
+    <a class="btn sec" href="/mi/">Ver mi cuenta e historial</a>
   </div>
 
   <!-- Ticket -->
@@ -107,6 +108,7 @@
     const btn = $("enviar"); btn.disabled = true; btn.textContent = "Guardando…"; $("err").style.display = "none";
     try{
       const r = await GG.rpc("reclamar_ticket", {p_token: token, p_nombre: $("nombre").value, p_whatsapp: $("wa").value, p_correo: $("correo").value || null, p_acepta: $("acepta").checked});
+      if (r.clave) localStorage.setItem("gg_k", r.clave);
       localStorage.setItem("gg_cliente", JSON.stringify({nombre:$("nombre").value, wa:$("wa").value, correo:$("correo").value}));
       $("registro").classList.add("hide");
       pintarCliente(r.cliente, r.folio);

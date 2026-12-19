@@ -37,6 +37,7 @@
     <p class="center muted" id="faltan"></p>
     <a class="btn wa" id="btnWa" target="_blank" rel="noopener">Activar avisos por WhatsApp</a>
     <p class="center muted" style="font-size:12px;margin-top:8px">En cada compra pide tu ticket y registra el código para sumar puntos.</p>
+    <a class="btn sec" href="/mi/" id="btnCuenta">Ver mi cuenta</a>
   </div>
   <div class="foot">Gar-Gar Frappé &amp; Donuts · Pachuca, Hgo.</div>
 </div>
@@ -53,6 +54,8 @@
     const datos = {p_nombre:$("nombre").value, p_whatsapp:$("wa").value, p_correo:$("correo").value || null, p_acepta:$("acepta").checked};
     try{
       let r = await GG.rpc("registrar_cliente", Object.assign({p_origen: origen}, datos));
+      if (r.clave) localStorage.setItem("gg_k", r.clave);
+      else if (!localStorage.getItem("gg_k")) { $("btnCuenta").textContent = "Iniciar sesión para ver mi cuenta"; }
       let extra = "";
       if(cod){
         try{ const t = await GG.rpc("reclamar_ticket", Object.assign({p_token: cod}, datos)); r.cliente = t.cliente; extra = ` Sumamos ${t.puntos_ticket} puntos de tu ticket ${t.folio}.`; }
