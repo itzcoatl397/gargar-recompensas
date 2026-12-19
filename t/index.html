@@ -96,7 +96,7 @@
         $("premioTxt").textContent = T.premio.toLowerCase();
         if(T.bono_registro>0) $("regalo").textContent = "🎁 +" + T.bono_registro + " puntos de regalo al registrarte"; else $("regalo").classList.add("hide");
         const guard = JSON.parse(localStorage.getItem("gg_cliente")||"null");
-        if(guard){ $("nombre").value = guard.nombre||""; $("wa").value = guard.wa||""; $("correo").value = guard.correo||""; }
+        if(guard){ $("nombre").value = guard.nombre||""; $("correo").value = guard.correo||""; } // El WhatsApp NO se rellena: cada cliente escribe el suyo
         $("registro").classList.remove("hide");
       }
       pintarTicket(T);
