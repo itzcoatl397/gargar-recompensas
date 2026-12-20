@@ -57,6 +57,13 @@
 <script src="/config.js"></script>
 <script src="/js/api.js"></script>
 <script>
+  // Regalo por registrarse durante el evento (lo define el sistema; si no hay, no se muestra)
+  function textoRegalo(r){
+    const d = new Date(r.desde + "T12:00"), hoy = new Date();
+    const dia = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" });
+    return "🍩 Regalo: " + r.nombre.toLowerCase() + (d > hoy ? " · válido desde el " + dia : "");
+  }
+
 (function(){
   const $ = id => document.getElementById(id);
   const token = (new URLSearchParams(location.search).get("c") || decodeURIComponent(location.pathname.split("/t/")[1] || "")).replace(/[^A-Za-z0-9]/g,"").toUpperCase();
@@ -96,7 +103,8 @@
         $("ptsTicket").textContent = T.puntos;
         $("metaTxt").textContent = T.meta;
         $("premioTxt").textContent = T.premio.toLowerCase();
-        if(T.bono_registro>0) $("regalo").textContent = "🎁 +" + T.bono_registro + " puntos de regalo al registrarte"; else $("regalo").classList.add("hide");
+        if(T.bono_registro>0) $("regalo").textContent = "🎁 +" + T.bono_registro + " puntos de regalo al registrarte";
+        else { $("regalo").classList.add("hide"); GG.rpc("regalo_registro", {}).then(r => { if (r) { $("regalo").textContent = textoRegalo(r); $("regalo").classList.remove("hide"); } }).catch(() => {}); }
         const guard = JSON.parse(localStorage.getItem("gg_cliente")||"null");
         if(guard){ $("nombre").value = guard.nombre||""; $("correo").value = guard.correo||""; } // El WhatsApp NO se rellena: cada cliente escribe el suyo
         $("registro").classList.remove("hide");

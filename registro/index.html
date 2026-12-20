@@ -13,7 +13,7 @@
 <div class="top"><a class="home" href="/" aria-label="Regresar al inicio">Inicio</a><img class="logo-img" src="/img/logo-256.png" alt="Gar-Gar Frappé &amp; Donuts" width="112" height="112"><p>Recompensas · Frappé &amp; Donuts</p></div>
 <div class="wrap">
   <div class="card" id="registro">
-    <span class="pill" id="regalo">🎁 Puntos de regalo al registrarte</span>
+    <span class="pill" id="regalo">🎁 Junta puntos con cada compra</span>
     <h1 style="margin-top:10px">Únete y cada compra te acerca a un frappé gratis</h1>
     <p class="muted" id="sub">Solo te pedimos 3 datos.</p>
     <form id="f" autocomplete="on">
@@ -46,6 +46,14 @@
 <script src="/config.js"></script>
 <script src="/js/api.js"></script>
 <script>
+  // Regalo por registrarse durante el evento (lo define el sistema; si no hay, no se muestra)
+  function textoRegalo(r){
+    const d = new Date(r.desde + "T12:00"), hoy = new Date();
+    const dia = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "short" });
+    return "🍩 Regalo: " + r.nombre.toLowerCase() + (d > hoy ? " · válido desde el " + dia : "");
+  }
+  GG.rpc("regalo_registro", {}).then(r => { if (r) document.getElementById("regalo").textContent = textoRegalo(r); }).catch(() => {});
+
 (function(){
   const $ = id => document.getElementById(id);
   const origen = new URLSearchParams(location.search).get("o") || "Stand evento";

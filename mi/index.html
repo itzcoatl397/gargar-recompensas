@@ -27,6 +27,7 @@
 .qrbox #qr{width:240px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
 .qrbox #qr svg{display:block;width:100%;height:auto}
 .qrbox .cod{font-size:26px;font-weight:800;letter-spacing:4px}
+.prox{font-size:12px;font-weight:700;color:var(--rosa);margin-top:2px}
 .prem details{grid-column:1/-1;margin-top:2px}
 .prem summary{cursor:pointer;color:var(--rosa);font-weight:600;font-size:14px;list-style:none}
 .prem summary::-webkit-details-marker{display:none}
@@ -140,6 +141,8 @@
   }
 
   let hist = [];
+  const diaLargo = d => new Date(d + "T12:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  const diaCorto = d => new Date(d + "T12:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric" });
   // Ticket de una compra, con el mismo formato que imprime el POS (32 columnas)
   function ticketTexto(m){
     const d = m.detalle || {}, W = 32, L = [];
@@ -229,7 +232,7 @@
     else GG.rpc("evento_activo", {}).then(e => { if (e) { $("pedTitulo").textContent = "🛒 Pedidos en " + e.nombre; $("cardPedido").classList.remove("hide"); } }).catch(() => {});
     const ps = c.premios || []; premios = ps;
     $("premios").classList.toggle("hide", !ps.length);
-    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza ? "" : " · te faltan " + p.faltan)}</div>${p.hasta ? `<div class="muted" style="font-size:12px">Válido hasta el ${fecha(p.hasta + "T12:00")}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.regalo ? "Canjear regalo" : "Canjear premio"}</button>${lugaresHtml(p)}</div>`).join("");
+    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza || p.proximo ? "" : " · te faltan " + p.faltan)}</div>${p.proximo && p.desde ? `<div class="prox">🔒 Ya es tuyo · se activa el ${diaLargo(p.desde)}${p.hasta ? " y vale hasta el " + fecha(p.hasta + "T12:00") : ""}</div>` : p.hasta ? `<div class="muted" style="font-size:12px">Válido hasta el ${fecha(p.hasta + "T12:00")}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.proximo ? "Disponible el " + diaCorto(p.desde) : p.regalo ? "Canjear regalo" : "Canjear premio"}</button>${lugaresHtml(p)}</div>`).join("");
     $("hist").onclick = e => { const b = e.target.closest("[data-tk]"); if (b) verTicket(hist[+b.dataset.tk]); };
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
