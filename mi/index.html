@@ -19,10 +19,25 @@
 .mov b{font-size:15px}
 .mov .p{font-weight:800;font-size:16px;color:var(--ok);text-align:right}
 .mov .p.neg{color:var(--rosa)}
-.prem{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--borde)}
-.prem:last-child{border-bottom:0}
-.prem .btn{width:auto;margin:0;padding:10px 18px;font-size:15px}
-.prem .btn:disabled{opacity:.45}
+.prem{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px;align-items:center;padding:12px;margin-top:10px;border:1.5px solid var(--borde);border-radius:18px;background:#fff}
+.prem.regalo{background:linear-gradient(135deg,#fff 0%,#fff0f7 100%);border-color:#f6c3dd}
+.prem-ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:#fff6ec}
+.prem.regalo .prem-ic{background:#ffe1ef}
+.prem-tx{min-width:0}
+.prem-tx b{display:block;font-size:16px;line-height:1.2}
+.prem-sub{display:block;font-size:12.5px;color:var(--gris);margin-top:2px}
+.prem-sub.lock{color:var(--rosa);font-weight:700}
+.prem-bar{height:5px;border-radius:9px;background:#f6e7dc;margin-top:6px;overflow:hidden}
+.prem-bar i{display:block;height:100%;background:var(--rosa);border-radius:9px}
+.prem .btn{width:auto;margin:0;padding:10px 16px;font-size:14px;border-radius:12px;white-space:nowrap}
+.prem .btn:disabled{background:#f3d9e6;color:#a8336f;opacity:1;cursor:default}
+.prem-det{grid-column:1/-1;margin-top:10px;border-top:1px dashed var(--borde);padding-top:8px}
+.prem-det summary{cursor:pointer;color:var(--rosa);font-weight:700;font-size:13px;list-style:none;display:inline-block}
+.prem-det summary::-webkit-details-marker{display:none}
+.prem-det summary::after{content:" ▾"}
+.prem-det[open] summary::after{content:" ▴"}
+.prem-det p{margin:8px 0 0;font-size:13.5px}
+.prem-det .lbl{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gris);margin-top:10px}
 .qrbox{text-align:center}
 .qrbox #qr{width:240px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
 .qrbox #qr svg{display:block;width:100%;height:auto}
@@ -140,6 +155,27 @@
     return `<details ${abierto ? "open" : ""}><summary>${tit}</summary>${ls.map(l => `<div class="lugar"><b>${GG.esc(l.nombre)}</b><span class="muted">${GG.esc(l.dir || "")}</span><a href="${GG.esc(l.mapa)}" target="_blank" rel="noopener">Cómo llegar</a></div>`).join("")}</details>`;
   }
 
+  // Tarjeta de premio: ícono, título y botón en una línea; lo demás en "Ver detalle"
+  function premioHtml(p){
+    const ic = p.regalo ? "🍩" : "🥤";
+    let sub, bar = "";
+    if (p.proximo && p.desde) sub = `<span class="prem-sub lock">🔒 Se activa el ${diaCorto(p.desde)}</span>`;
+    else if (p.regalo) sub = `<span class="prem-sub">🎁 Regalo · no usa puntos</span>`;
+    else {
+      sub = `<span class="prem-sub">${p.puntos} puntos${p.alcanza ? " · ¡ya te alcanza!" : " · te faltan " + p.faltan}</span>`;
+      const pct = p.puntos ? Math.min(100, Math.round((p.puntos - p.faltan) / p.puntos * 100)) : 100;
+      if (!p.alcanza) bar = `<div class="prem-bar"><i style="width:${pct}%"></i></div>`;
+    }
+    const btn = `<button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.proximo ? "🔒 " + diaMini(p.desde) : "Canjear"}</button>`;
+    const ls = p.lugares || [], todas = !(p.sucursales || []).length;
+    const vig = p.desde && p.hasta ? `Del ${diaCorto(p.desde)} al ${diaLargo(p.hasta).replace(",", "")}` : p.hasta ? `Hasta el ${fecha(p.hasta + "T12:00")}` : "";
+    const det = (p.descripcion ? `<p>${GG.esc(p.descripcion)}</p>` : "")
+      + (vig ? `<span class="lbl">Vigencia</span><p style="margin-top:2px">${vig}</p>` : "")
+      + (ls.length ? `<span class="lbl">${todas ? "Válido en todas las sucursales" : "Dónde canjearlo"}</span>` + ls.map(l => `<div class="lugar"><b>${GG.esc(l.nombre)}</b><span class="muted">${GG.esc(l.dir || "")}</span><a href="${GG.esc(l.mapa)}" target="_blank" rel="noopener">Cómo llegar</a></div>`).join("") : "");
+    return `<div class="prem${p.regalo ? " regalo" : ""}"><div class="prem-ic" aria-hidden="true">${ic}</div><div class="prem-tx"><b>${GG.esc(p.nombre)}</b>${sub}${bar}</div>${btn}${det ? `<details class="prem-det"><summary>Ver detalle</summary>${det}</details>` : ""}</div>`;
+  }
+  const diaMini = d => new Date(d + "T12:00").toLocaleDateString("es-MX", { weekday: "short", day: "numeric" }).replace(".", "");
+
   let hist = [];
   const diaLargo = d => new Date(d + "T12:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
   const diaCorto = d => new Date(d + "T12:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric" });
@@ -232,7 +268,7 @@
     else GG.rpc("evento_activo", {}).then(e => { if (e) { $("pedTitulo").textContent = "🛒 Pedidos en " + e.nombre; $("cardPedido").classList.remove("hide"); } }).catch(() => {});
     const ps = c.premios || []; premios = ps;
     $("premios").classList.toggle("hide", !ps.length);
-    $("listaPremios").innerHTML = ps.map(p => `<div class="prem"><div><b>${GG.esc(p.nombre)}</b>${p.descripcion ? `<div class="muted">${GG.esc(p.descripcion)}</div>` : ""}<div class="muted">${p.regalo ? "🎁 Regalo para ti · no usa puntos" : p.puntos + " puntos" + (p.alcanza || p.proximo ? "" : " · te faltan " + p.faltan)}</div>${p.proximo && p.desde ? `<div class="prox">🔒 Ya es tuyo · se activa el ${diaLargo(p.desde)}${p.hasta ? " y vale hasta el " + fecha(p.hasta + "T12:00") : ""}</div>` : p.hasta ? `<div class="muted" style="font-size:12px">Válido hasta el ${fecha(p.hasta + "T12:00")}</div>` : ""}</div><button class="btn" type="button" data-premio="${p.id}" ${p.alcanza ? "" : "disabled"}>${p.proximo ? "Disponible el " + diaCorto(p.desde) : p.regalo ? "Canjear regalo" : "Canjear premio"}</button>${lugaresHtml(p)}</div>`).join("");
+    $("listaPremios").innerHTML = ps.map(premioHtml).join("");
     $("hist").onclick = e => { const b = e.target.closest("[data-tk]"); if (b) verTicket(hist[+b.dataset.tk]); };
     $("resumen").textContent = `${c.compras} compra${c.compras === 1 ? "" : "s"} · ${GG.money(c.total_gastado)} en total · cliente desde ${fecha(c.desde)} · WhatsApp ${c.whatsapp}`;
     $("cargando").classList.add("hide"); $("entrar").classList.add("hide"); $("cuenta").classList.remove("hide");
