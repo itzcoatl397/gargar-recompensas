@@ -202,7 +202,7 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
           <div><b>2</b>La caja lo escanea: tu compra suma puntos y te llega tu ticket por WhatsApp.</div>
           <div><b>3</b>Si hiciste un pedido en línea, la caja lo carga al escanear.</div>
         </div>
-        <p class="muted" style="margin:12px 0 0;font-size:12.5px">Por tu seguridad, el código cambia cada 15 minutos.</p>
+        <p class="muted" style="margin:12px 0 0;font-size:12.5px">Tu código es siempre el mismo y solo sirve para sumar puntos. Tus premios se canjean desde la pestaña Premios.</p>
       </div>
     </section>
 
@@ -309,7 +309,7 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
     $("titulo").textContent = t === "inicio" ? saludo() + (cuenta ? ", " + cuenta.nombre.split(" ")[0] : "") : $("t-" + t).dataset.titulo;
     if (push !== false) history.replaceState(null, "", "#" + t);
     window.scrollTo(0, 0);
-    if (t === "qr") { qrCliente(); revisarWallet(); } else pararQrCliente();
+    if (t === "qr") qrCliente(); else pararQrCliente();
     if (t === "suc") cargarSucursales();
   }
   $("tabbar").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) irA(b.dataset.tab); });
@@ -327,12 +327,6 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   };
 
   // Tarjeta en Google Wallet (Android): QR fijo que solo suma puntos; los premios se canjean desde la app
-  let walletVisto = false;
-  async function revisarWallet(){
-    if (walletVisto || esIOS || !/Android/i.test(navigator.userAgent)) return;
-    walletVisto = true;
-    try { const t = await GG.rpc("cuenta_tarjeta", {p_clave: clave}); if (t && t.google) $("gWallet").classList.remove("hide"); } catch (e) {}
-  }
   $("gWallet").onclick = async () => {
     const b = $("gWallet"); b.disabled = true; $("errWallet").style.display = "none";
     try {
@@ -349,34 +343,26 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   window.addEventListener("hashchange", () => { if (cuenta) irA(location.hash.slice(1), false); });
   window.addEventListener("scroll", () => $("apTop").classList.toggle("sombra", scrollY > 4), {passive: true});
 
-  // ---------- Mi QR (el código cambia cada 15 minutos) ----------
-  let qrCliTimer = null, qrCliFin = 0, qrCliPidiendo = false;
+  // ---------- Mi QR (código fijo del cliente: el mismo de su tarjeta de Wallet) ----------
+  let tarjeta = null, qrCliPidiendo = false;
   async function qrCliente(){
-    clearInterval(qrCliTimer);
-    if (qrCliFin - Date.now() > 170000) { qrCliTimer = setInterval(ticQr, 1000); ticQr(); return; }
-    if (qrCliPidiendo) return; qrCliPidiendo = true;
+    if (tarjeta || qrCliPidiendo) return; qrCliPidiendo = true;
     $("errQrCli").style.display = "none";
     try {
-      const r = await GG.rpc("cuenta_qr", {p_clave: clave});
-      const q = qrcode(0, "M"); q.addData(r.qr); q.make();
+      tarjeta = await GG.rpc("cuenta_tarjeta", {p_clave: clave});
+      const q = qrcode(0, "M"); q.addData(tarjeta.qr); q.make();
       $("qrCli").innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
       $("qrCli").style.opacity = 1;
-      $("qrCodCli").textContent = r.codigo;
-      qrCliFin = new Date(r.expira).getTime();
-      qrCliTimer = setInterval(ticQr, 1000); ticQr();
+      $("qrCodCli").textContent = tarjeta.codigo;
+      $("qrVenceCli").textContent = "Tu código personal · siempre es el mismo";
+      if (tarjeta.google && !esIOS && /Android/i.test(navigator.userAgent)) $("gWallet").classList.remove("hide");
     } catch (e) {
       $("qrCli").innerHTML = '<span class="muted">Sin conexión</span>';
-      $("errQrCli").textContent = "No se pudo generar tu código: " + e.message; $("errQrCli").style.display = "block";
+      $("errQrCli").textContent = "No se pudo cargar tu código: " + e.message; $("errQrCli").style.display = "block";
     }
     qrCliPidiendo = false;
   }
-  function ticQr(){
-    const s = Math.max(0, Math.round((qrCliFin - Date.now()) / 1000));
-    $("qrVenceCli").textContent = s ? `Se actualiza en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "Actualizando…";
-    if (s <= 170 && tabAct === "qr") qrCliente();
-  }
-  function pararQrCliente(){ clearInterval(qrCliTimer); }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && tabAct === "qr") qrCliente(); });
+  function pararQrCliente(){}
 
   // ---------- Ordena: pedir / historial ----------
   document.querySelector(".seg").addEventListener("click", e => {
@@ -612,6 +598,7 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
       $("listaPremios").classList.add("hide"); $("qrbox").classList.remove("hide");
       const fin = new Date(r.expira).getTime();
       const tic = () => {
+        if (r.fijo) { $("qrVence").textContent = `Tu código para este premio es siempre el mismo. Se usa una sola vez${r.puntos ? `; tus ${r.puntos} puntos se descuentan cuando la caja lo confirme` : ""}.`; clearInterval(qrTimer); return; }
         const s = Math.max(0, Math.round((fin - Date.now()) / 1000));
         $("qrVence").textContent = s ? `Vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min. Se usa una sola vez${r.puntos ? `; tus ${r.puntos} puntos se descuentan cuando la caja lo confirme` : ""}.` : "Este código venció. Genera uno nuevo.";
         if (!s) { clearInterval(qrTimer); $("qr").style.opacity = .2; }
