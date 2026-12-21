@@ -76,6 +76,10 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .opcion p{grid-column:1/-1;margin:0;color:var(--gris);font-size:14px}
 .opcion .btn{width:auto;margin-top:10px;padding:11px 22px;border-radius:99px;font-size:15px}
 .opcion .dib{font-size:48px;line-height:1}
+.gwallet{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#000;color:#fff;border:0;border-radius:99px;padding:14px 18px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;margin-top:14px}
+.gwallet:disabled{opacity:.6}
+.gwallet:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
+.gwallet svg{width:26px;height:20px;flex:0 0 auto}
 .instalar{display:flex;align-items:center;gap:12px;width:100%;border:2px dashed var(--rosa);background:#fff;border-radius:18px;padding:14px;font:inherit;color:inherit;text-align:left;cursor:pointer;margin-top:14px}
 .instalar img{width:48px;height:48px;border-radius:12px;flex:0 0 auto}
 .instalar b{display:block;font-size:15px}
@@ -187,6 +191,8 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
         <div class="vence" id="qrVenceCli"></div>
         <div class="err" id="errQrCli"></div>
       </div>
+      <button type="button" class="gwallet hide" id="gWallet"><svg viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="4" fill="#fff"/><rect x="1" y="5" width="24" height="3" fill="#4285f4"/><rect x="1" y="9" width="24" height="3" fill="#34a853"/><rect x="1" y="13" width="24" height="3" fill="#fbbc04"/></svg>Agregar a Google Wallet</button>
+      <div class="err" id="errWallet"></div>
       <button type="button" class="instalar hide" id="instalar"><img src="/img/app-192.png" alt=""><div><b>Agregar a mi pantalla de inicio</b><span>Abre tu QR con un toque, sin buscar la página.</span></div></button>
       <div class="pasosInst hide" id="pasosInst">En Chrome toca el menú <b>⋮</b> (arriba a la derecha) y elige <b>"Agregar a la pantalla principal"</b> o <b>"Instalar app"</b>. Te queda el ícono de Gar-Gar que abre directo tu QR.</div>
       <div class="card">
@@ -303,7 +309,7 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
     $("titulo").textContent = t === "inicio" ? saludo() + (cuenta ? ", " + cuenta.nombre.split(" ")[0] : "") : $("t-" + t).dataset.titulo;
     if (push !== false) history.replaceState(null, "", "#" + t);
     window.scrollTo(0, 0);
-    if (t === "qr") qrCliente(); else pararQrCliente();
+    if (t === "qr") { qrCliente(); revisarWallet(); } else pararQrCliente();
     if (t === "suc") cargarSucursales();
   }
   $("tabbar").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) irA(b.dataset.tab); });
@@ -318,6 +324,26 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   $("instalar").onclick = async () => {
     if (promptInst) { promptInst.prompt(); const r = await promptInst.userChoice.catch(() => null); promptInst = null; if (r && r.outcome === "accepted") $("instalar").classList.add("hide"); return; }
     $("pasosInst").classList.toggle("hide");
+  };
+
+  // Tarjeta en Google Wallet (Android): QR fijo que solo suma puntos; los premios se canjean desde la app
+  let walletVisto = false;
+  async function revisarWallet(){
+    if (walletVisto || esIOS || !/Android/i.test(navigator.userAgent)) return;
+    walletVisto = true;
+    try { const t = await GG.rpc("cuenta_tarjeta", {p_clave: clave}); if (t && t.google) $("gWallet").classList.remove("hide"); } catch (e) {}
+  }
+  $("gWallet").onclick = async () => {
+    const b = $("gWallet"); b.disabled = true; $("errWallet").style.display = "none";
+    try {
+      const r = await fetch(GG.C.SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/wallet-google", {
+        method: "POST", headers: {"Content-Type": "application/json", apikey: GG.C.SUPABASE_KEY}, body: JSON.stringify({clave})
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.url) throw new Error(d.error || "Intenta otra vez");
+      location.href = d.url;
+    } catch (e) { $("errWallet").textContent = "No se pudo crear tu tarjeta: " + e.message; $("errWallet").style.display = "block"; }
+    b.disabled = false;
   };
 
   window.addEventListener("hashchange", () => { if (cuenta) irA(location.hash.slice(1), false); });
