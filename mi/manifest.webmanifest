@@ -1,0 +1,18 @@
+{
+  "name": "Gar-Gar Recompensas",
+  "short_name": "Gar-Gar",
+  "description": "Tu QR de Gar-Gar para sumar puntos en caja",
+  "id": "/mi/",
+  "start_url": "/mi/?app=1#qr",
+  "scope": "/mi/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff6ec",
+  "theme_color": "#c8006b",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "/img/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/app-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

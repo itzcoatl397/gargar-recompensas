@@ -76,6 +76,12 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .opcion p{grid-column:1/-1;margin:0;color:var(--gris);font-size:14px}
 .opcion .btn{width:auto;margin-top:10px;padding:11px 22px;border-radius:99px;font-size:15px}
 .opcion .dib{font-size:48px;line-height:1}
+.instalar{display:flex;align-items:center;gap:12px;width:100%;border:2px dashed var(--rosa);background:#fff;border-radius:18px;padding:14px;font:inherit;color:inherit;text-align:left;cursor:pointer;margin-top:14px}
+.instalar img{width:48px;height:48px;border-radius:12px;flex:0 0 auto}
+.instalar b{display:block;font-size:15px}
+.instalar span{color:var(--gris);font-size:13px}
+.instalar:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
+.pasosInst{background:#fff6ec;border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.5}
 .apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .apps a{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:99px;padding:13px 10px;font-weight:800;font-size:15px;text-decoration:none;color:#fff}
 .apps .rappi{background:#ff441f}
@@ -134,7 +140,7 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .suc.on b{color:var(--rosa)}
 .secc{font-size:13px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.04em;margin:4px 4px 0}
 </style>
-<link rel="icon" type="image/png" sizes="64x64" href="/img/logo-64.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/mi/manifest.webmanifest"><link rel="icon" type="image/png" sizes="64x64" href="/img/logo-64.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 </head>
 <body class="app">
 <header class="ap-top" id="apTop"><h1 id="titulo">Mi cuenta</h1><a href="/" aria-label="Ir a la página principal de Gar-Gar Recompensas"><img src="/img/logo-256.png" alt="Gar-Gar Frappé &amp; Donuts" width="46" height="46"></a></header>
@@ -181,6 +187,8 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
         <div class="vence" id="qrVenceCli"></div>
         <div class="err" id="errQrCli"></div>
       </div>
+      <button type="button" class="instalar hide" id="instalar"><img src="/img/app-192.png" alt=""><div><b>Agregar a mi pantalla de inicio</b><span>Abre tu QR con un toque, sin buscar la página.</span></div></button>
+      <div class="pasosInst hide" id="pasosInst">En Chrome toca el menú <b>⋮</b> (arriba a la derecha) y elige <b>"Agregar a la pantalla principal"</b> o <b>"Instalar app"</b>. Te queda el ícono de Gar-Gar que abre directo tu QR.</div>
       <div class="card">
         <h2>¿Cómo funciona?</h2>
         <div class="pasos">
@@ -300,6 +308,18 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   }
   $("tabbar").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) irA(b.dataset.tab); });
   document.addEventListener("click", e => { const b = e.target.closest("[data-ir]"); if (b) { e.preventDefault(); irA(b.dataset.ir); } });
+  // Ícono en la pantalla de inicio (Android): abre directo en Mi QR
+  let promptInst = null;
+  const esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const yaInstalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!esIOS && !yaInstalada && /Android/i.test(navigator.userAgent)) $("instalar").classList.remove("hide");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInst = e; if (!esIOS && !yaInstalada) $("instalar").classList.remove("hide"); });
+  window.addEventListener("appinstalled", () => { $("instalar").classList.add("hide"); $("pasosInst").classList.add("hide"); });
+  $("instalar").onclick = async () => {
+    if (promptInst) { promptInst.prompt(); const r = await promptInst.userChoice.catch(() => null); promptInst = null; if (r && r.outcome === "accepted") $("instalar").classList.add("hide"); return; }
+    $("pasosInst").classList.toggle("hide");
+  };
+
   window.addEventListener("hashchange", () => { if (cuenta) irA(location.hash.slice(1), false); });
   window.addEventListener("scroll", () => $("apTop").classList.toggle("sombra", scrollY > 4), {passive: true});
 
