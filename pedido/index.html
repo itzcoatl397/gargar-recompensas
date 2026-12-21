@@ -114,7 +114,7 @@
   const $ = id => document.getElementById(id);
   const qk = new URLSearchParams(location.search).get("k");
   if (qk) { localStorage.setItem("gg_k", qk); history.replaceState(null, "", "/pedido/"); }
-  const clave = localStorage.getItem("gg_k");
+  const clave = localStorage.getItem("gg_k") || localStorage.getItem("gg_s");
   let menu = [], cat = null, cant = {}, timer, sucs = [], suc = null;
 
   function ver(id){ ["cargando", "sinSesion", "elegir", "armar", "listo"].forEach(x => $(x).classList.toggle("hide", x !== id)); $("barra").classList.toggle("hide", id !== "armar"); }
@@ -183,7 +183,7 @@
       if (guardada) return elegir(guardada);
       pintarSucursales();
     } catch (e) {
-      if (/sesión|Link/i.test(e.message)) { localStorage.removeItem("gg_k"); return ver("sinSesion"); }
+      if (/sesión|Link/i.test(e.message)) { localStorage.removeItem("gg_k"); localStorage.removeItem("gg_s"); return ver("sinSesion"); }
       $("cargando").innerHTML = `<p class="center">No se pudo cargar. Revisa tu internet e intenta otra vez.</p>`;
     }
   }

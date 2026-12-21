@@ -57,6 +57,8 @@
 (function(){
   const $ = id => document.getElementById(id);
   const origen = new URLSearchParams(location.search).get("o") || "Stand evento";
+  const waPre = (new URLSearchParams(location.search).get("wa") || "").replace(/\D/g, "").slice(-10);
+  if (waPre.length === 10) $("wa").value = waPre;
   $("f").addEventListener("submit", async ev => {
     ev.preventDefault();
     const btn = $("enviar"); btn.disabled = true; btn.textContent = "Guardando…"; $("err").style.display = "none";
