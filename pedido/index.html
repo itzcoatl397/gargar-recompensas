@@ -32,6 +32,16 @@
 #qr{width:250px;max-width:80%;margin:12px auto;background:#fff;padding:10px;border-radius:14px}
 #qr svg{display:block;width:100%;height:auto}
 .cod{font-size:30px;font-weight:800;letter-spacing:5px;text-align:center}
+.sucop{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;border:2px solid var(--borde);background:#fff;border-radius:16px;padding:14px;margin-top:10px;font:inherit;color:inherit;cursor:pointer}
+.sucop:hover,.sucop:focus-visible{border-color:var(--rosa);outline:none}
+.sucop .pin{grid-row:1/3;grid-column:1;width:40px;height:40px;border-radius:12px;background:#ffe3f0;display:grid;place-items:center;font-size:20px}
+.sucop b{font-size:16px;grid-column:2;grid-row:1}
+.sucop .dir{color:var(--gris);font-size:13px;grid-column:2;grid-row:2}
+.sucop i{grid-row:1/3;grid-column:3;font-style:normal;color:var(--rosa);font-weight:800;font-size:20px}
+.sucop .ev{display:inline-block;background:var(--rosa);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.dondes{display:flex;align-items:center;gap:8px;background:#fff6ec;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.dondes b{flex:1}
+.dondes button{border:0;background:none;color:var(--rosa);font:inherit;font-weight:700;font-size:13px;cursor:pointer}
 </style>
 <link rel="icon" type="image/png" sizes="64x64" href="/img/logo-64.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 </head>
@@ -48,11 +58,21 @@
     <a class="btn sec" href="/mi/">Ya tengo cuenta</a>
   </div>
 
+  <!-- Elegir sucursal -->
+  <div id="elegir" class="hide">
+    <div class="card">
+      <h1>¿Dónde vas a recoger?</h1>
+      <p class="muted" style="margin:0 0 4px">Elige la sucursal. Ahí muestras tu código QR, pagas y te llevas tu pedido.</p>
+      <div id="sucList"></div>
+    </div>
+  </div>
+
   <!-- Armar pedido -->
   <div id="armar" class="hide">
     <div class="card">
       <h1 id="hola">Haz tu pedido</h1>
       <p class="muted" style="margin:0 0 12px">Elige tus productos. Te damos un código QR: muéstralo en caja, solo pagas y listo.</p>
+      <div class="dondes">📍<b id="dondeTxt"></b><button type="button" id="cambiarSuc">Cambiar</button></div>
       <div class="cats" id="cats"></div>
       <div id="lista"></div>
     </div>
@@ -69,6 +89,7 @@
       <p class="muted" id="vence"></p>
     </div>
     <div class="card">
+      <div class="dondes" id="dondeListo" style="display:none"></div>
       <h2>Tu pedido</h2>
       <div class="ticket" id="resumen" style="margin:0"></div>
       <p class="muted" style="margin-top:10px">Pagas en caja. Precios y promociones del día se aplican al cobrar.</p>
@@ -94,9 +115,9 @@
   const qk = new URLSearchParams(location.search).get("k");
   if (qk) { localStorage.setItem("gg_k", qk); history.replaceState(null, "", "/pedido/"); }
   const clave = localStorage.getItem("gg_k");
-  let menu = [], cat = null, cant = {}, timer;
+  let menu = [], cat = null, cant = {}, timer, sucs = [], suc = null;
 
-  function ver(id){ ["cargando", "sinSesion", "armar", "listo"].forEach(x => $(x).classList.toggle("hide", x !== id)); $("barra").classList.toggle("hide", id !== "armar"); }
+  function ver(id){ ["cargando", "sinSesion", "elegir", "armar", "listo"].forEach(x => $(x).classList.toggle("hide", x !== id)); $("barra").classList.toggle("hide", id !== "armar"); }
 
   function pintarMenu(){
     const cats = [...new Set(menu.map(p => p.cat))];
@@ -113,8 +134,29 @@
     $("generar").disabled = !n;
   }
 
+  // Paso 1: sucursal donde se recoge (se recuerda en este celular)
+  function pintarSucursales(){
+    $("sucList").innerHTML = sucs.map((x, i) => `<button type="button" class="sucop" data-i="${i}"><span class="pin" aria-hidden="true">📍</span><b>${GG.esc(x.nombre)}${x.evento ? `<span class="ev">Evento</span>` : ""}</b><span class="dir">${GG.esc(x.dir || "")}</span><i aria-hidden="true">›</i></button>`).join("")
+      || `<p class="muted">Por ahora no hay sucursales con pedidos en línea.</p>`;
+    ver("elegir"); scrollTo(0, 0);
+  }
+  async function elegir(x){
+    suc = x; localStorage.setItem("gg_suc", x.nombre);
+    $("dondeTxt").textContent = "Recoger en " + x.nombre;
+    $("cargando").innerHTML = `<p class="center muted">Cargando el menú…</p>`; ver("cargando");
+    try { menu = await GG.rpc("menu_sucursal", {p_sucursal: x.nombre}) || []; }
+    catch (e) { menu = []; }
+    if (!menu.length) { $("cargando").innerHTML = `<p class="center">No se pudo cargar el menú de ${GG.esc(x.nombre)}. Revisa tu internet o elige otra sucursal.</p><button class="btn sec" type="button" id="otraSuc">Elegir otra sucursal</button>`; $("otraSuc").onclick = pintarSucursales; return; }
+    cant = {}; cat = null; pintarMenu(); ver("armar"); scrollTo(0, 0);
+  }
+  $("sucList").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) elegir(sucs[+b.dataset.i]); });
+  $("cambiarSuc").onclick = () => { if (Object.keys(cant).length && !confirm("Si cambias de sucursal se vacía tu pedido. ¿Continuar?")) return; pintarSucursales(); };
+
   function pintarListo(k){
     clearInterval(timer);
+    const r = k.recoger_info || (k.recoger ? {nombre: k.recoger} : null);
+    $("dondeListo").style.display = r ? "flex" : "none";
+    if (r) $("dondeListo").innerHTML = `📍<b>Recoger en ${GG.esc(r.nombre)}${r.dir ? `<br><span class="muted" style="font-weight:400;font-size:13px">${GG.esc(r.dir)}</span>` : ""}</b>${r.mapa ? `<a href="${GG.esc(r.mapa)}" target="_blank" rel="noopener" style="font-weight:700;font-size:13px">Cómo llegar</a>` : ""}`;
     $("qr").innerHTML = GG.qrSvg(k.qr, 8); $("qr").style.opacity = 1;
     $("cod").textContent = k.codigo;
     $("resumen").innerHTML = k.items.map(i => `<div class="row"><span>${i.q} × ${GG.esc(i.nombre)}</span><span>${GG.money(i.q * i.precio)}</span></div>`).join("")
@@ -132,15 +174,17 @@
   async function iniciar(){
     if (!clave) return ver("sinSesion");
     try {
-      const [c, m] = await Promise.all([GG.rpc("mi_cuenta", {p_clave: clave}), GG.rpc("menu_publico", {})]);
-      menu = m || [];
-      if (!menu.length && !c.pedido) { $("cargando").innerHTML = `<h1 class="center">Por ahora no hay pedidos en línea</h1><p class="center muted">Los pedidos se abren durante nuestros eventos. Mientras, sigue sumando puntos en cada compra.</p><a class="btn sec" href="/mi/">Ver mis puntos</a>`; return; }
+      const [c, l] = await Promise.all([GG.rpc("mi_cuenta", {p_clave: clave}), GG.rpc("sucursales_pedido", {})]);
+      sucs = l || [];
       $("hola").textContent = "¿Qué se te antoja, " + c.nombre.split(" ")[0] + "?";
       if (c.pedido) return pintarListo(c.pedido);
-      pintarMenu(); ver("armar");
+      const guardada = sucs.find(x => x.nombre === localStorage.getItem("gg_suc"));
+      if (sucs.length === 1) return elegir(sucs[0]);
+      if (guardada) return elegir(guardada);
+      pintarSucursales();
     } catch (e) {
       if (/sesión|Link/i.test(e.message)) { localStorage.removeItem("gg_k"); return ver("sinSesion"); }
-      $("cargando").innerHTML = `<p class="center">No se pudo cargar el menú. Revisa tu internet e intenta otra vez.</p>`;
+      $("cargando").innerHTML = `<p class="center">No se pudo cargar. Revisa tu internet e intenta otra vez.</p>`;
     }
   }
 
@@ -155,7 +199,7 @@
   $("generar").onclick = async () => {
     const b = $("generar"); b.disabled = true; b.textContent = "Generando…"; $("errPedido").style.display = "none";
     try {
-      const k = await GG.rpc("cuenta_crear_pedido", {p_clave: clave, p_items: Object.entries(cant).map(([id, q]) => ({id, q}))});
+      const k = await GG.rpc("cuenta_crear_pedido", {p_clave: clave, p_items: Object.entries(cant).map(([id, q]) => ({id, q})), p_sucursal: suc ? suc.nombre : ""});
       cant = {}; pintarListo(k);
     } catch (e) { $("errPedido").textContent = e.message; $("errPedido").style.display = "block"; b.disabled = false; }
     b.textContent = "Generar mi pedido";
@@ -163,8 +207,8 @@
   $("cambiar").onclick = async () => {
     clearInterval(timer);
     try { await GG.rpc("cuenta_cancelar_pedido", {p_clave: clave}); } catch (e) {}
-    try { menu = await GG.rpc("menu_publico", {}) || menu; } catch (e) {}
-    pintarMenu(); ver("armar");
+    const x = suc || sucs.find(y => y.nombre === localStorage.getItem("gg_suc"));
+    if (x) elegir(x); else pintarSucursales();
   };
   iniciar();
 })();

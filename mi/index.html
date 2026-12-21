@@ -76,6 +76,11 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .opcion p{grid-column:1/-1;margin:0;color:var(--gris);font-size:14px}
 .opcion .btn{width:auto;margin-top:10px;padding:11px 22px;border-radius:99px;font-size:15px}
 .opcion .dib{font-size:48px;line-height:1}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.apps a{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:99px;padding:13px 10px;font-weight:800;font-size:15px;text-decoration:none;color:#fff}
+.apps .rappi{background:#ff441f}
+.apps .uber{background:#000}
+.apps a:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
 
 /* ---------- Historial, premios y tickets ---------- */
 .mov{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--borde);font-size:14px}
@@ -192,14 +197,14 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
       <div class="seg" role="tablist"><button type="button" class="on" data-seg="pedir" role="tab">Ordena</button><button type="button" data-seg="hist" role="tab">Historial</button></div>
       <div id="s-pedir">
         <div class="card opcion" id="opPickup">
-          <h3 id="pkTit">Recoger en sucursal</h3>
-          <p id="pkTx">Ordena tus favoritos, evita filas y paga al recoger. Tu compra suma puntos.</p>
+          <h3 id="pkTit">Recoger en tu sucursal</h3>
+          <p id="pkTx">Elige la sucursal, ordena tus favoritos, evita filas y paga al recoger. Tu compra suma puntos.</p>
           <a class="btn" href="/pedido/" id="pkBtn">Ordena ahora</a><div class="dib" aria-hidden="true">🛍️</div>
         </div>
         <div class="card opcion">
           <h3>A domicilio</h3>
-          <p>Pídenos por WhatsApp y te decimos cómo llega a tu casa.</p>
-          <a class="btn" id="domBtn" target="_blank" rel="noopener" href="#">Pedir por WhatsApp</a><div class="dib" aria-hidden="true">🛵</div>
+          <p>Pide Gar-Gar desde tu app favorita y te lo llevan a tu casa.</p>
+          <div class="apps"><a class="rappi" id="rappiBtn" target="_blank" rel="noopener" href="https://www.rappi.com.mx/busqueda?query=Gar-Gar">Rappi</a><a class="uber" id="uberBtn" target="_blank" rel="noopener" href="https://www.ubereats.com/mx/search?q=Gar-Gar">Uber Eats</a></div>
         </div>
       </div>
       <div id="s-hist" class="hide">
@@ -333,7 +338,8 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
     document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.seg === s));
     $("s-pedir").classList.toggle("hide", s !== "pedir"); $("s-hist").classList.toggle("hide", s !== "hist");
   });
-  $("domBtn").href = GG.waLink("Hola, quiero hacer un pedido a domicilio 🍩");
+  // Links de tienda en Rappi / Uber Eats (se configuran en la base; si no hay, busca Gar-Gar en la app)
+  GG.rpc("ligas_domicilio", {}).then(l => { if (l && l.rappi) $("rappiBtn").href = l.rappi; if (l && l.ubereats) $("uberBtn").href = l.ubereats; }).catch(() => {});
 
   // ---------- Sucursales ----------
   let sucs = null;
@@ -501,12 +507,12 @@ body.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
     const ps = c.premios || []; premios = ps;
     $("listaPremios").innerHTML = ps.length ? ps.map(premioHtml).join("") : `<div class="vacio"><div class="e">🎁</div>Junta ${c.meta || 100} puntos y aquí aparece tu ${GG.esc(c.premio)}.</div>`;
 
-    // Pedidos en línea: se abren durante los eventos
+    // Pedidos en línea: para recoger en la sucursal que elija el cliente
     const pintarPedido = ev => {
       $("destacados").innerHTML = destacadosHtml(c, ev);
-      if (c.pedido) { $("pkTit").textContent = "Tu pedido está listo"; $("pkTx").textContent = "Muestra el código " + c.pedido.codigo + " o tu QR en caja."; $("pkBtn").textContent = "Ver mi pedido"; $("pkBtn").classList.remove("hide"); }
-      else if (ev) { $("pkTit").textContent = "Recoger en " + ev.nombre; $("pkTx").textContent = "Ordena tus favoritos, evita filas y paga al recoger. Tu compra suma puntos."; $("pkBtn").textContent = "Ordena ahora"; $("pkBtn").classList.remove("hide"); }
-      else { $("pkTx").textContent = "Los pedidos en línea se abren durante nuestros eventos. Mientras, muestra tu QR en caja y suma puntos."; $("pkBtn").classList.add("hide"); }
+      if (c.pedido) { $("pkTit").textContent = "Tu pedido está listo"; $("pkTx").textContent = "Muestra el código " + c.pedido.codigo + " o tu QR en caja" + (c.pedido.recoger ? " de " + c.pedido.recoger : "") + "."; $("pkBtn").textContent = "Ver mi pedido"; }
+      else { $("pkTit").textContent = "Recoger en tu sucursal"; $("pkTx").textContent = "Elige la sucursal, ordena tus favoritos, evita filas y paga al recoger. Tu compra suma puntos."; $("pkBtn").textContent = "Ordena ahora"; }
+      $("pkBtn").classList.remove("hide");
     };
     pintarPedido(null);
     GG.rpc("evento_activo", {}).then(pintarPedido).catch(() => {});
