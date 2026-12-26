@@ -28,11 +28,16 @@ export function clase(issuer, sitio) {
     id: `${issuer}.gargar_recompensas`,
     issuerName: "Gar-Gar Frappé & Donuts",
     programName: "Gar-Gar Recompensas",
-    programLogo: { sourceUri: { uri: `${sitio}/img/app-512.png` }, contentDescription: { defaultValue: { language: "es-MX", value: "Gar-Gar" } } },
+    programLogo: { sourceUri: { uri: `${sitio}/img/wallet-logo.png` }, contentDescription: { defaultValue: { language: "es-MX", value: "Gar-Gar" } } },
+    heroImage: { sourceUri: { uri: `${sitio}/img/wallet-banner.png` }, contentDescription: { defaultValue: { language: "es-MX", value: "Cada compra suma: 100 puntos = frappé gratis" } } },
     hexBackgroundColor: COLOR,
     countryCode: "MX",
     reviewStatus: "UNDER_REVIEW",
-    linksModuleData: { uris: [{ uri: `${sitio}/mi/#qr`, description: "Mi cuenta y premios", id: "cuenta" }] },
+    linksModuleData: { uris: [
+      { uri: `${sitio}/mi/#premios`, description: "Ver mis premios", id: "premios" },
+      { uri: `${sitio}/mi/#ordena`, description: "Hacer un pedido", id: "pedido" },
+      { uri: `${sitio}/mi/#suc`, description: "Sucursales y cómo llegar", id: "sucursales" },
+    ] },
   };
 }
 
